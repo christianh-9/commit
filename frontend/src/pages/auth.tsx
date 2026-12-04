@@ -108,7 +108,7 @@ export function GoogleButton() {
         {waiting ? (
           <>
             <Loader2 className="size-5 animate-spin" aria-hidden />
-            Starting the server…
+            Connecting…
           </>
         ) : (
           <>

@@ -2,7 +2,7 @@ import { Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { backend, useBackendAwake } from '@/api/wake'
 
-// shows a message if the backend takes more than 3s to wake up
+// shows a message if the backend takes more than 8s to wake up. the database alone can take a few seconds, so only a real server cold start shows this
 export function WakingNotice() {
   const awake = useBackendAwake()
   const [state, setState] = useState<'quiet' | 'waiting' | 'failed'>('quiet')
@@ -10,7 +10,7 @@ export function WakingNotice() {
   useEffect(() => {
     if (awake) return
     let live = true
-    const timer = setTimeout(() => live && setState((s) => (s === 'quiet' ? 'waiting' : s)), 3000)
+    const timer = setTimeout(() => live && setState((s) => (s === 'quiet' ? 'waiting' : s)), 8000)
     backend.wake().then((ok) => live && !ok && setState('failed'))
     return () => {
       live = false
