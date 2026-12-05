@@ -148,7 +148,7 @@ DATABASE_URL='postgresql+asyncpg://...?ssl=require' uv run alembic upgrade head
 
 **Google.** Production uses its own OAuth client, with `https://commit.christianhong.dev/api/auth/google/callback` as the redirect URI.
 
-The API runs on Render's free tier, which sleeps after 15 minutes without requests. A cron-job.org job requests `/api/docs` every 10 minutes from 7:00 to 22:50 Pacific (`*/10 7-22 * * *`), so it stays awake during the day and sleeps overnight. That keeps it at roughly 500 of the workspace's 750 free instance hours a month, which another free service also uses. Render's own health checks don't count as traffic and don't keep it awake. The first request after it sleeps takes about 40 seconds. Render answers 503 until the server is up, and the frontend shows a notice after 8 seconds.
+The API runs on Render's free tier, which sleeps after 15 minutes without requests. A cron-job.org job requests `/api/docs` every 10 minutes from 6:00 to 22:50 Pacific (`*/10 6-22 * * *`), so it stays awake during the day and sleeps overnight. That keeps it at roughly 530 of the workspace's 750 free instance hours a month, which another free service also uses. Render's own health checks don't count as traffic and don't keep it awake. The first request after it sleeps takes about 40 seconds. Render answers 503 until the server is up, and the frontend shows a notice after 8 seconds.
 
 Neither the cron job nor the health check touches the database, so Neon scales to zero between real visits. The free plan's 100 CU-hours a month wouldn't cover keeping it awake all day.
 
