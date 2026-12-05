@@ -133,7 +133,7 @@ DATABASE_URL='postgresql+asyncpg://...?ssl=require' uv run alembic upgrade head
 **API (Render web service).** Root directory left empty.
 
 - Build: `pip install uv && uv sync --frozen --no-dev`
-- Start: `uv run --no-dev uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- Start: `uv run --no-dev uvicorn app.main:app --host 0.0.0.0 --port $PORT --root-path /api`. The root path makes the /api/docs page load its spec from /api/openapi.json.
 - Health check path: `/docs`. Render checks it every few seconds, so it must not touch the database, or Neon never scales to zero.
 - Environment: the variables above, with production secrets, and `FRONTEND_URL` and `GOOGLE_REDIRECT_URL` pointing at the live site.
 
