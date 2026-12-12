@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useFieldArray, useForm, type Control, type FieldErrors, type UseFormGetValues, type UseFormRegister } from 'react-hook-form'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { api, call } from '@/api/client'
@@ -57,17 +57,26 @@ const emptySet = { reps: '', weight: '' }
 
 type Workout = components['schemas']['WorkoutRead']
 
-// /log for a new workout, /workouts/:id/edit to change one
+// /log for a new workout, /log?from=:id to start from a past one, /workouts/:id/edit to change one
 export default function Log() {
   const { id } = useParams()
+  const from = useSearchParams()[0].get('from')
   // key: a fresh form for each workout, so values never carry over between edits
-  return id ? <EditWorkout key={id} id={id} /> : <NewWorkout />
+  if (id) return <EditWorkout key={id} id={id} />
+  if (from) return <RepeatWorkout key={from} id={from} />
+  return <NewWorkout />
+}
+
+function RepeatWorkout({ id }: { id: string }) {
+  const { data, isPending } = useWorkout(id)
+  // a deleted or unknown workout just gives a blank form
+  return <NewWorkout source={isPending ? undefined : data} loading={isPending} />
 }
 
 // waits for the account so the default date uses its timezone (usually already cached)
-function NewWorkout() {
+function NewWorkout({ source, loading = false }: { source?: Workout; loading?: boolean }) {
   const { isPending } = useMe()
-  if (!isPending) return <WorkoutForm />
+  if (!isPending && !loading) return <WorkoutForm source={source} />
   return (
     <main>
       <PageHeader title="Log workout" />
@@ -104,7 +113,8 @@ function EditWorkout({ id }: { id: string }) {
   )
 }
 
-function WorkoutForm({ workout }: { workout?: Workout }) {
+// source: a past workout whose exercises and sets prefill a new one
+function WorkoutForm({ workout, source }: { workout?: Workout; source?: Workout }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [picking, setPicking] = useState(false)
@@ -122,7 +132,7 @@ function WorkoutForm({ workout }: { workout?: Workout }) {
           notes: workout.notes ?? '',
           entries: toFormEntries(workout.sets),
         }
-      : { performed_on: today, duration_min: '', notes: '', entries: [] },
+      : { performed_on: today, duration_min: '', notes: '', entries: source ? toFormEntries(source.sets) : [] },
   })
   const entries = useFieldArray({ control: form.control, name: 'entries' })
   const { errors } = form.formState
