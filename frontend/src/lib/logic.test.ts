@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { buildHeatmap, fieldErrors, formatSet, groupSets, isoDate, nextOffset, toFormEntries, todayIn } from './logic'
+import { buildHeatmap, clock, fieldErrors, formatSet, groupSets, isoDate, nextOffset, secondsLeft, toFormEntries, todayIn } from './logic'
 
 describe('buildHeatmap', () => {
   test('fills every day of the past year ending today, oldest first', () => {
@@ -140,5 +140,25 @@ describe('nextOffset', () => {
   test('stops after a short or empty page', () => {
     expect(nextOffset([page(30), page(12)], 30)).toBeUndefined()
     expect(nextOffset([page(0)], 30)).toBeUndefined()
+  })
+})
+
+describe('secondsLeft', () => {
+  test('rounds a partial second up so 0 only shows at the end', () => {
+    expect(secondsLeft(10_000, 0)).toBe(10)
+    expect(secondsLeft(10_000, 9_001)).toBe(1)
+    expect(secondsLeft(10_000, 10_000)).toBe(0)
+  })
+
+  test('never goes below zero', () => {
+    expect(secondsLeft(10_000, 60_000)).toBe(0)
+  })
+})
+
+describe('clock', () => {
+  test('formats minutes and padded seconds', () => {
+    expect(clock(84)).toBe('1:24')
+    expect(clock(60)).toBe('1:00')
+    expect(clock(5)).toBe('0:05')
   })
 })

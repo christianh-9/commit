@@ -72,3 +72,13 @@ export function todayIn(timeZone: string, now = new Date()): string {
 export function nextOffset(pages: unknown[][], pageSize: number): number | undefined {
   return pages.at(-1)?.length === pageSize ? pages.length * pageSize : undefined
 }
+
+// whole seconds until endsAt, counted from a fixed end time so a locked screen doesn't make it drift
+export function secondsLeft(endsAt: number, now: number): number {
+  return Math.max(0, Math.ceil((endsAt - now) / 1000))
+}
+
+// 84 -> "1:24"
+export function clock(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
