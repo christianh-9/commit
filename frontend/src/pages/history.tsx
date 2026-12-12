@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, Pencil, Plus, Repeat, Trash2 } from 'lucide-react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { api, call } from '@/api/client'
@@ -93,6 +93,11 @@ function WorkoutCard({ workout }: { workout: Workout }) {
         ))}
         {workout.notes && <p className="text-sm whitespace-pre-line text-muted-foreground">{workout.notes}</p>}
         <div className="flex flex-wrap gap-2">
+          <Button asChild>
+            <Link to={`/log?from=${workout.id}`}>
+              <Repeat aria-hidden /> Repeat
+            </Link>
+          </Button>
           <Button asChild variant="outline">
             <Link to={`/workouts/${workout.id}/edit`}>
               <Pencil aria-hidden /> Edit
