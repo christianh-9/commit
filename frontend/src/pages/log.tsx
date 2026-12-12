@@ -11,6 +11,7 @@ import { keys, useExercises, useMe, useToday, useWorkout } from '@/api/queries'
 import type { components } from '@/api/schema'
 import { Field } from '@/components/field'
 import { PageHeader } from '@/components/layout'
+import { RestTimer, restLength } from '@/components/rest-timer'
 import { Button } from '@/components/ui/button'
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Input } from '@/components/ui/input'
@@ -118,6 +119,7 @@ function WorkoutForm({ workout, source }: { workout?: Workout; source?: Workout 
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [picking, setPicking] = useState(false)
+  const [restEndsAt, setRestEndsAt] = useState<number | null>(null)
   const today = useToday()
   const schema = useMemo(() => makeSchema(today), [today])
   const form = useForm<FormIn, unknown, FormOut>({
@@ -185,6 +187,7 @@ function WorkoutForm({ workout, source }: { workout?: Workout; source?: Workout 
               getValues={form.getValues}
               errors={errors}
               onRemove={() => entries.remove(i)}
+              onSetAdded={() => setRestEndsAt(Date.now() + restLength() * 1000)}
             />
           ))}
           <Button type="button" variant="outline" className="h-14 border-dashed text-base" onClick={() => setPicking(true)}>
@@ -208,6 +211,7 @@ function WorkoutForm({ workout, source }: { workout?: Workout; source?: Workout 
           {mutation.isPending ? 'Saving…' : workout ? 'Save changes' : 'Save workout'}
         </Button>
       </form>
+      {restEndsAt && <RestTimer key={restEndsAt} endsAt={restEndsAt} onChange={setRestEndsAt} />}
       <ExercisePicker open={picking} onOpenChange={setPicking} onPick={addExercise} />
     </main>
   )
@@ -221,6 +225,7 @@ function ExerciseBlock({
   getValues,
   errors,
   onRemove,
+  onSetAdded,
 }: {
   index: number
   name: string
@@ -229,6 +234,7 @@ function ExerciseBlock({
   getValues: UseFormGetValues<FormIn>
   errors: FieldErrors<FormIn>
   onRemove: () => void
+  onSetAdded: () => void
 }) {
   const sets = useFieldArray({ control, name: `entries.${index}.sets` })
   const setErrors = errors.entries?.[index]?.sets
@@ -298,6 +304,8 @@ function ExerciseBlock({
         onClick={() => {
           const last = getValues(`entries.${index}.sets`).at(-1)
           sets.append(last ? { ...last } : emptySet)
+          // adding the next set usually means the last one is done
+          onSetAdded()
         }}
       >
         <Plus aria-hidden /> Add set
