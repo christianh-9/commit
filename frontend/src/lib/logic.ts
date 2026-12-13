@@ -2,6 +2,7 @@ import type { components } from '@/api/schema'
 
 type Schemas = components['schemas']
 export type SetRead = Schemas['SetRead']
+export type ProgressPoint = Schemas['ProgressPoint']
 export type Exercise = Schemas['ExerciseRead']
 export type Activity = { date: string; count: number; level: number }
 
@@ -81,4 +82,20 @@ export function secondsLeft(endsAt: number, now: number): number {
 // 84 -> "1:24"
 export function clock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+// the number a progress point is judged by: weight when the exercise has any, otherwise reps
+export function progressValue(points: ProgressPoint[]): (p: ProgressPoint) => number {
+  return points.some((p) => p.weight != null) ? (p) => p.weight ?? -1 : (p) => p.reps
+}
+
+// a day is a PR when it beats every earlier day, so the first day always is
+export function markRecords(points: ProgressPoint[]) {
+  const value = progressValue(points)
+  let best = -Infinity
+  return points.map((p) => {
+    const pr = value(p) > best
+    if (pr) best = value(p)
+    return { ...p, pr }
+  })
 }
