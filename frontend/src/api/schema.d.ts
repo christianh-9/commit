@@ -179,6 +179,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stats/exercises": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Logged Exercises */
+        get: operations["logged_exercises_stats_exercises_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stats/exercises/{exercise_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exercise Progress */
+        get: operations["exercise_progress_stats_exercises__exercise_id__progress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -250,6 +284,27 @@ export interface components {
             day: string;
             /** Count */
             count: number;
+        };
+        /** LoggedExercise */
+        LoggedExercise: {
+            exercise: components["schemas"]["ExerciseRead"];
+            /**
+             * Last On
+             * Format: date
+             */
+            last_on: string;
+        };
+        /** ProgressPoint */
+        ProgressPoint: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Weight */
+            weight: number | null;
+            /** Reps */
+            reps: number;
         };
         /** SetCreate */
         SetCreate: {
@@ -817,6 +872,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StreakStats"];
+                };
+            };
+        };
+    };
+    logged_exercises_stats_exercises_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoggedExercise"][];
+                };
+            };
+        };
+    };
+    exercise_progress_stats_exercises__exercise_id__progress_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressPoint"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
