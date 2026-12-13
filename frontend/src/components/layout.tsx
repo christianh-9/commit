@@ -1,4 +1,4 @@
-import { History, House, Plus, Settings } from 'lucide-react'
+import { History, House, Plus, Settings, TrendingUp } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import { token } from '@/api/client'
@@ -16,6 +16,7 @@ const tabs = [
   { to: '/', label: 'Home', icon: House },
   { to: '/log', label: 'Log', icon: Plus },
   { to: '/history', label: 'History', icon: History },
+  { to: '/progress', label: 'Progress', icon: TrendingUp },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
@@ -27,12 +28,12 @@ export function Layout() {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
       >
-        <ul className="mx-auto grid max-w-lg grid-cols-4">
+        <ul className="mx-auto grid max-w-lg grid-cols-5">
           {tabs.map(({ to, label, icon: Icon }) => (
             <li key={to}>
               <NavLink
                 to={to}
-                end
+                end={to === '/'}
                 className={({ isActive }) =>
                   cn(
                     'flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground outline-none focus-visible:bg-accent',

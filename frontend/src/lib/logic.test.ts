@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { buildHeatmap, clock, fieldErrors, formatSet, groupSets, isoDate, nextOffset, secondsLeft, toFormEntries, todayIn } from './logic'
+import { buildHeatmap, clock, fieldErrors, formatSet, groupSets, isoDate, markRecords, nextOffset, secondsLeft, toFormEntries, todayIn } from './logic'
 
 describe('buildHeatmap', () => {
   test('fills every day of the past year ending today, oldest first', () => {
@@ -160,5 +160,26 @@ describe('clock', () => {
     expect(clock(84)).toBe('1:24')
     expect(clock(60)).toBe('1:00')
     expect(clock(5)).toBe('0:05')
+  })
+})
+
+describe('markRecords', () => {
+  const point = (weight: number | null, reps = 5) => ({ day: '2026-01-01', weight, reps })
+  const prs = (points: ReturnType<typeof point>[]) => markRecords(points).map((p) => p.pr)
+
+  test('marks the first day and each new heaviest weight', () => {
+    expect(prs([point(100), point(110), point(105), point(115)])).toEqual([true, true, false, true])
+  })
+
+  test('matching the best is not a new record', () => {
+    expect(prs([point(100), point(100)])).toEqual([true, false])
+  })
+
+  test('uses reps when the exercise has no weights', () => {
+    expect(prs([point(null, 10), point(null, 12), point(null, 11)])).toEqual([true, true, false])
+  })
+
+  test('days without weight never beat weighted days', () => {
+    expect(prs([point(10), point(null, 30)])).toEqual([true, false])
   })
 })

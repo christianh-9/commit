@@ -10,6 +10,7 @@ import { Layout, RequireAuth } from '@/components/layout'
 import { Toaster } from '@/components/ui/sonner'
 import { WakingNotice } from '@/components/waking-notice'
 import History from '@/pages/history'
+import Progress from '@/pages/progress'
 import Home from '@/pages/home'
 import Log from '@/pages/log'
 import Privacy from '@/pages/privacy'
@@ -44,6 +45,8 @@ const router = createBrowserRouter([
       { path: '/log', element: <Log /> },
       { path: '/workouts/:id/edit', element: <Log /> },
       { path: '/history', element: <History /> },
+      { path: '/progress', element: <Progress /> },
+      { path: '/progress/:exerciseId', element: <Progress /> },
       { path: '/settings', element: <Settings /> },
     ],
   },
