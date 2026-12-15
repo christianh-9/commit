@@ -1,7 +1,13 @@
 import uuid
 from datetime import date, datetime
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+MuscleGroup = Literal["arms", "back", "chest", "core", "legs", "shoulders"]
+ExerciseName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+]
 
 
 class ExerciseRead(BaseModel):
@@ -10,6 +16,16 @@ class ExerciseRead(BaseModel):
     id: uuid.UUID
     name: str
     muscle_group: str
+    user_id: uuid.UUID | None
+
+
+class ExerciseCreate(BaseModel):
+    name: ExerciseName
+    muscle_group: MuscleGroup
+
+
+class ExerciseRename(BaseModel):
+    name: ExerciseName
 
 
 class SetCreate(BaseModel):
