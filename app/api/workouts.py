@@ -3,12 +3,18 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import CurrentUser, DbSession
 from app.models import Exercise, User, Workout, WorkoutSet
-from app.schemas.workout import ExerciseRead, WorkoutCreate, WorkoutRead
+from app.schemas.workout import (
+    ExerciseCreate,
+    ExerciseRead,
+    ExerciseRename,
+    WorkoutCreate,
+    WorkoutRead,
+)
 
 router = APIRouter(tags=["workouts"])
 
@@ -29,9 +35,11 @@ async def get_workout_for_user(
 
 
 @router.get("/exercises", response_model=list[ExerciseRead])
-async def list_exercises(db: DbSession) -> list[Exercise]:
+async def list_exercises(user: CurrentUser, db: DbSession) -> list[Exercise]:
     result = await db.scalars(
-        select(Exercise).order_by(Exercise.muscle_group, Exercise.name)
+        select(Exercise)
+        .where(or_(Exercise.user_id.is_(None), Exercise.user_id == user.id))
+        .order_by(Exercise.muscle_group, Exercise.name)
     )
     return list(result.all())
 
@@ -45,7 +53,12 @@ async def validate_workout(data: WorkoutCreate, user: User, db: DbSession) -> No
         )
     exercise_ids = {s.exercise_id for s in data.sets}
     found = set(
-        await db.scalars(select(Exercise.id).where(Exercise.id.in_(exercise_ids)))
+        await db.scalars(
+            select(Exercise.id).where(
+                Exercise.id.in_(exercise_ids),
+                or_(Exercise.user_id.is_(None), Exercise.user_id == user.id),
+            )
+        )
     )
     missing = exercise_ids - found
     if missing:
@@ -141,3 +154,51 @@ async def delete_workout(
     workout = await get_workout_for_user(db, workout_id, user.id)
     await db.delete(workout)
     await db.commit()
+
+
+async def name_taken(
+    db: DbSession, user: User, name: str, exclude_id: uuid.UUID | None = None
+) -> bool:
+    stmt = select(Exercise.id).where(
+        func.lower(Exercise.name) == name.lower(),
+        or_(Exercise.user_id.is_(None), Exercise.user_id == user.id),
+    )
+    if exclude_id:
+        stmt = stmt.where(Exercise.id != exclude_id)
+    return await db.scalar(stmt) is not None
+
+
+@router.post(
+    "/exercises", response_model=ExerciseRead, status_code=status.HTTP_201_CREATED
+)
+async def create_exercise(
+    data: ExerciseCreate, user: CurrentUser, db: DbSession
+) -> Exercise:
+    if await name_taken(db, user, data.name):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="You already have an exercise with that name",
+        )
+    exercise = Exercise(name=data.name, muscle_group=data.muscle_group, user_id=user.id)
+    db.add(exercise)
+    await db.commit()
+    return exercise
+
+
+@router.patch("/exercises/{exercise_id}", response_model=ExerciseRead)
+async def rename_exercise(
+    exercise_id: uuid.UUID, data: ExerciseRename, user: CurrentUser, db: DbSession
+) -> Exercise:
+    exercise = await db.scalar(
+        select(Exercise).where(Exercise.id == exercise_id, Exercise.user_id == user.id)
+    )
+    if exercise is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Exercise not found")
+    if await name_taken(db, user, data.name, exclude_id=exercise.id):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="You already have an exercise with that name",
+        )
+    exercise.name = data.name
+    await db.commit()
+    return exercise
