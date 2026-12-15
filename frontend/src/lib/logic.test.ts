@@ -69,8 +69,8 @@ describe('fieldErrors', () => {
 
 describe('groupSets', () => {
   test('groups sets by exercise in first-seen order, keeping set order', () => {
-    const squat = { id: 'a', name: 'Squat', muscle_group: 'legs' }
-    const bench = { id: 'b', name: 'Bench', muscle_group: 'chest' }
+    const squat = { id: 'a', name: 'Squat', muscle_group: 'legs', user_id: null }
+    const bench = { id: 'b', name: 'Bench', muscle_group: 'chest', user_id: null }
     const groups = groupSets([
       { id: '1', set_number: 1, reps: 5, weight: 100, exercise: squat },
       { id: '2', set_number: 2, reps: 8, weight: 60, exercise: bench },
@@ -93,8 +93,8 @@ describe('formatSet', () => {
 })
 
 describe('toFormEntries', () => {
-  const squat = { id: 'a', name: 'Squat', muscle_group: 'legs' }
-  const bench = { id: 'b', name: 'Bench', muscle_group: 'chest' }
+  const squat = { id: 'a', name: 'Squat', muscle_group: 'legs', user_id: null }
+  const bench = { id: 'b', name: 'Bench', muscle_group: 'chest', user_id: null }
 
   test('groups consecutive sets of the same exercise, as strings for the inputs', () => {
     expect(
