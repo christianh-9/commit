@@ -14,6 +14,7 @@ import { PageHeader } from '@/components/layout'
 import { RestTimer, restLength } from '@/components/rest-timer'
 import { Button } from '@/components/ui/button'
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
@@ -119,6 +120,8 @@ function WorkoutForm({ workout, source }: { workout?: Workout; source?: Workout 
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [picking, setPicking] = useState(false)
+  // name typed in the picker when nothing matched, opens the new exercise dialog
+  const [creating, setCreating] = useState<string | null>(null)
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null)
   const today = useToday()
   const schema = useMemo(() => makeSchema(today), [today])
@@ -212,7 +215,16 @@ function WorkoutForm({ workout, source }: { workout?: Workout; source?: Workout 
         </Button>
       </form>
       {restEndsAt && <RestTimer key={restEndsAt} endsAt={restEndsAt} onChange={setRestEndsAt} />}
-      <ExercisePicker open={picking} onOpenChange={setPicking} onPick={addExercise} />
+      <ExercisePicker
+        open={picking}
+        onOpenChange={setPicking}
+        onPick={addExercise}
+        onCreate={(name) => {
+          setPicking(false)
+          setCreating(name)
+        }}
+      />
+      {creating !== null && <NewExercise name={creating} onClose={() => setCreating(null)} onCreated={addExercise} />}
     </main>
   )
 }
@@ -314,15 +326,35 @@ function ExerciseBlock({
   )
 }
 
-function ExercisePicker({ open, onOpenChange, onPick }: { open: boolean; onOpenChange: (o: boolean) => void; onPick: (e: Exercise) => void }) {
+function ExercisePicker({
+  open,
+  onOpenChange,
+  onPick,
+  onCreate,
+}: {
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  onPick: (e: Exercise) => void
+  onCreate: (name: string) => void
+}) {
   const { data, isPending } = useExercises()
+  const [search, setSearch] = useState('')
   const groups: Record<string, Exercise[]> = {}
   for (const e of data ?? []) (groups[e.muscle_group] ??= []).push(e)
+  const name = search.trim()
+  // offered whenever the exact name isn't there, so "fly" still lets you add "Cable Fly" next to "Chest Fly"
+  const canAdd = !!name && !isPending && !data?.some((e) => e.name.toLowerCase() === name.toLowerCase())
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title="Add exercise" description="Search exercises by name or muscle group" className="top-4">
+    <CommandDialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) setSearch('')
+        onOpenChange(o)
+      }}
+      title="Add exercise" description="Search exercises by name or muscle group" className="top-4">
       {/* cmdk's fuzzy match is too loose ("pre" matched "Hip Thrust") */}
       <Command filter={(value, search) => (value.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}>
-      <CommandInput placeholder="Search exercises" />
+      <CommandInput placeholder="Search exercises" value={search} onValueChange={setSearch} />
       <CommandList className="max-h-[min(70dvh,32rem)]">
         <CommandEmpty>{isPending ? 'Loading exercises…' : 'No exercise matches that search.'}</CommandEmpty>
         {Object.entries(groups).map(([group, list]) => (
@@ -334,8 +366,99 @@ function ExercisePicker({ open, onOpenChange, onPick }: { open: boolean; onOpenC
             ))}
           </CommandGroup>
         ))}
+        {canAdd && (
+          <CommandGroup heading="Not in the list?">
+            {/* value contains the search so the filter always keeps it. key remounts it as the search changes, cmdk doesn't pick up a new value otherwise */}
+            <CommandItem
+              key={name}
+              value={`${name} add new exercise`}
+              onSelect={() => {
+                setSearch('')
+                onCreate(name)
+              }}
+              className="min-h-12 text-base font-semibold text-primary"
+            >
+              <Plus aria-hidden /> Add “{name}”
+            </CommandItem>
+          </CommandGroup>
+        )}
       </CommandList>
       </Command>
     </CommandDialog>
+  )
+}
+
+const MUSCLE_GROUPS = ['arms', 'back', 'chest', 'core', 'legs', 'shoulders'] as const
+
+function NewExercise({ name, onClose, onCreated }: { name: string; onClose: () => void; onCreated: (e: Exercise) => void }) {
+  const queryClient = useQueryClient()
+  const [value, setValue] = useState(name)
+  const [group, setGroup] = useState<(typeof MUSCLE_GROUPS)[number] | ''>('')
+  const [error, setError] = useState<string | null>(null)
+  const mutation = useMutation({
+    mutationFn: () => call(api.POST('/exercises', { body: { name: value.trim(), muscle_group: group as (typeof MUSCLE_GROUPS)[number] } })),
+    onSuccess: (exercise) => {
+      queryClient.invalidateQueries({ queryKey: keys.exercises })
+      onCreated(exercise)
+      onClose()
+    },
+    // 409 means the name is taken, shown under the field
+    onError: (err) => setError(err.message),
+  })
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>New exercise</DialogTitle>
+          <DialogDescription>Only you see exercises you add.</DialogDescription>
+        </DialogHeader>
+        <form
+          noValidate
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!value.trim()) return setError('Enter a name')
+            if (!group) return setError('Pick a muscle group')
+            setError(null)
+            mutation.mutate()
+          }}
+        >
+          <Field id="new-exercise-name" label="Name">
+            <Input id="new-exercise-name" maxLength={100} value={value} onChange={(e) => setValue(e.target.value)} />
+          </Field>
+          <Field id="new-exercise-group" label="Muscle group">
+            <select
+              id="new-exercise-group"
+              value={group}
+              onChange={(e) => setGroup(e.target.value as (typeof MUSCLE_GROUPS)[number])}
+              className="h-11 w-full rounded-lg border border-input bg-card px-3 text-base capitalize outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+            >
+              <option value="" disabled>
+                Choose one
+              </option>
+              {MUSCLE_GROUPS.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={mutation.isPending}>
+              {mutation.isPending ? 'Adding…' : 'Add exercise'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }

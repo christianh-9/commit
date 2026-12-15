@@ -101,7 +101,8 @@ export interface paths {
         /** List Exercises */
         get: operations["list_exercises_exercises_get"];
         put?: never;
-        post?: never;
+        /** Create Exercise */
+        post: operations["create_exercise_exercises_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -143,6 +144,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/exercises/{exercise_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename Exercise */
+        patch: operations["rename_exercise_exercises__exercise_id__patch"];
         trace?: never;
     };
     "/stats/heatmap": {
@@ -258,6 +276,16 @@ export interface components {
              */
             client_secret?: string | null;
         };
+        /** ExerciseCreate */
+        ExerciseCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Muscle Group
+             * @enum {string}
+             */
+            muscle_group: "arms" | "back" | "chest" | "core" | "legs" | "shoulders";
+        };
         /** ExerciseRead */
         ExerciseRead: {
             /**
@@ -269,6 +297,13 @@ export interface components {
             name: string;
             /** Muscle Group */
             muscle_group: string;
+            /** User Id */
+            user_id: string | null;
+        };
+        /** ExerciseRename */
+        ExerciseRename: {
+            /** Name */
+            name: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -663,6 +698,39 @@ export interface operations {
             };
         };
     };
+    create_exercise_exercises_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExerciseCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_workouts_workouts_get: {
         parameters: {
             query?: {
@@ -813,6 +881,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_exercise_exercises__exercise_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExerciseRename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseRead"];
+                };
             };
             /** @description Validation Error */
             422: {
