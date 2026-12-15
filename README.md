@@ -14,6 +14,7 @@ A workout tracker built for your phone. You log what you lift, pick how many day
 - Repeating a workout from history, prefilled with its exercises and sets.
 - A rest timer that starts when you add a set.
 - Progress per exercise: your heaviest set each workout day, charted, with personal records marked.
+- Your own exercises: add one from the picker when it isn't in the list, and rename it in settings. Only you see the ones you add.
 - Settings for your name, weekly target, timezone and theme (light, dark or system), and an option to delete your account.
 
 ## Stack
@@ -114,7 +115,8 @@ npm run build                 # type-checks and builds to dist/
 | `GET` | `/auth/google/login` | Start Google sign-in (a browser redirect) |
 | `GET` | `/auth/google/callback` | Where Google sends the user back |
 | `GET`, `PATCH`, `DELETE` | `/users/me` | Read, update or delete the current user |
-| `GET` | `/exercises` | All exercises, ordered by muscle group |
+| `GET`, `POST` | `/exercises` | List the built-in exercises plus your own, or add one |
+| `PATCH` | `/exercises/{id}` | Rename one of your own exercises |
 | `GET`, `POST` | `/workouts` | List workouts (newest first) or log one |
 | `GET`, `PUT`, `DELETE` | `/workouts/{id}` | Read, edit or delete one workout |
 | `GET` | `/stats/streak` | Current and best streak, days trained this week |
