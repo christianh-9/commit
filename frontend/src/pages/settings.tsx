@@ -1,13 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { LogOut, Monitor, Moon, Sun, Trash2 } from 'lucide-react'
+import { LogOut, Monitor, Moon, Pencil, Sun, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { api, call, token } from '@/api/client'
-import { keys, useMe } from '@/api/queries'
+import { keys, useExercises, useMe } from '@/api/queries'
 import { DaysPicker, Field, TimezoneSelect } from '@/components/field'
 import { PageHeader } from '@/components/layout'
 import {
@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { showApiError } from '@/lib/forms'
+import type { Exercise } from '@/lib/logic'
 import { useTheme, type Preference } from '@/lib/theme'
 
 const schema = z.object({
@@ -102,6 +103,7 @@ export default function Settings() {
             <Skeleton className="h-[70px]" />
           </div>
         )}
+        <YourExercises />
         <Appearance />
         <Button variant="outline" size="lg" className="text-destructive" onClick={logout}>
           <LogOut aria-hidden /> Log out
@@ -205,5 +207,96 @@ function Appearance() {
       </div>
       <p className="text-sm text-muted-foreground">System matches your phone or computer. Saved on this device.</p>
     </section>
+  )
+}
+
+function YourExercises() {
+  const { data } = useExercises()
+  const mine = data?.filter((e) => e.user_id != null) ?? []
+  return (
+    <section aria-labelledby="exercises-heading" className="grid gap-3">
+      <h2 id="exercises-heading" className="text-sm font-semibold">
+        Your exercises
+      </h2>
+      {mine.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          When an exercise isn't in the list, add it while logging a workout. It shows up here so you can rename it.
+        </p>
+      ) : (
+        <ul className="grid divide-y rounded-2xl border bg-card">
+          {mine.map((e) => (
+            <ExerciseRow key={e.id} exercise={e} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function ExerciseRow({ exercise }: { exercise: Exercise }) {
+  const queryClient = useQueryClient()
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(exercise.name)
+  const [error, setError] = useState<string | null>(null)
+  const id = `rename-${exercise.id}`
+  const mutation = useMutation({
+    mutationFn: () => call(api.PATCH('/exercises/{exercise_id}', { params: { path: { exercise_id: exercise.id } }, body: { name: name.trim() } })),
+    onSuccess: () => {
+      // past workouts and progress show the name too
+      queryClient.invalidateQueries({ queryKey: keys.exercises })
+      queryClient.invalidateQueries({ queryKey: keys.workouts })
+      queryClient.invalidateQueries({ queryKey: ['stats'] })
+      setEditing(false)
+      toast.success('Exercise renamed')
+    },
+    onError: (err) => setError(err.message),
+  })
+
+  if (!editing)
+    return (
+      <li className="flex items-center gap-3 py-1 pr-1 pl-4">
+        <span className="grid min-w-0 flex-1">
+          <span className="truncate font-semibold">{exercise.name}</span>
+          <span className="text-sm text-muted-foreground capitalize">{exercise.muscle_group}</span>
+        </span>
+        <Button type="button" variant="ghost" size="icon" aria-label={`Rename ${exercise.name}`} onClick={() => setEditing(true)}>
+          <Pencil aria-hidden />
+        </Button>
+      </li>
+    )
+
+  return (
+    <li className="p-3">
+      <form
+        noValidate
+        className="grid gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!name.trim()) return setError('Enter a name')
+          setError(null)
+          mutation.mutate()
+        }}
+      >
+        <Field id={id} label={`Rename ${exercise.name}`} error={error ?? undefined}>
+          <Input id={id} autoFocus maxLength={100} value={name} aria-invalid={!!error} aria-describedby={`${id}-error`} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setName(exercise.name)
+              setError(null)
+              setEditing(false)
+            }}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={mutation.isPending}>
+            {mutation.isPending ? 'Saving…' : 'Save'}
+          </Button>
+        </div>
+      </form>
+    </li>
   )
 }
