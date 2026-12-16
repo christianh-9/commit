@@ -26,3 +26,8 @@ class ProgressPoint(BaseModel):
     day: date
     weight: float | None
     reps: int
+
+
+class LastSet(BaseModel):
+    reps: int
+    weight: float | None
