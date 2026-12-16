@@ -283,7 +283,7 @@ function WorkoutForm({ workout, start, userId }: { workout?: Workout; start?: En
         </Field>
 
         <Button type="submit" size="lg" disabled={mutation.isPending}>
-          {mutation.isPending ? 'Saving…' : workout ? 'Save changes' : 'Save workout'}
+          {mutation.isPending ? 'Saving…' : workout ? 'Save changes' : startedAt ? 'Finish workout' : 'Save workout'}
         </Button>
       </form>
       {restEndsAt && <RestTimer key={restEndsAt} endsAt={restEndsAt} onChange={setRestEndsAt} />}
