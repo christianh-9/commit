@@ -7,7 +7,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { api, call } from '@/api/client'
-import { keys, useExercises, useMe, useToday, useWorkout } from '@/api/queries'
+import { keys, lastSetsQuery, useExercises, useMe, useToday, useWorkout } from '@/api/queries'
 import type { components } from '@/api/schema'
 import { Field } from '@/components/field'
 import { PageHeader } from '@/components/layout'
@@ -22,7 +22,6 @@ import { showApiError } from '@/lib/forms'
 import { clearDraft, loadDraft, saveDraft } from '@/lib/draft'
 import { clock, toFormEntries, workoutMinutes, type Exercise } from '@/lib/logic'
 
-// inputs are strings, convert them to numbers
 const optionalNumber = (schema: z.ZodNumber) =>
   z
     .string()
@@ -30,7 +29,7 @@ const optionalNumber = (schema: z.ZodNumber) =>
     .transform((v) => (v === '' ? undefined : Number(v)))
     .pipe(schema.optional())
 
-// built per render because "today" depends on the account's timezone
+// per render: "today" depends on the account's timezone
 const makeSchema = (today: string) =>
   z.object({
     performed_on: z.iso.date('Pick a date').refine((d) => d <= today, 'Date cannot be in the future'),
@@ -41,6 +40,8 @@ const makeSchema = (today: string) =>
         z.object({
           exercise_id: z.string(),
           name: z.string(),
+          // last time's sets as gray placeholders, never saved
+          hints: z.array(z.object({ reps: z.string(), weight: z.string() })).optional(),
           sets: z
             .array(
               z.object({
@@ -64,7 +65,7 @@ type Workout = components['schemas']['WorkoutRead']
 export default function Log() {
   const { id } = useParams()
   const from = useSearchParams()[0].get('from')
-  // key: a fresh form for each workout, so values never carry over between edits
+  // key: a fresh form per workout
   if (id) return <EditWorkout key={id} id={id} />
   if (from) return <RepeatWorkout key={from} id={from} />
   return <NewWorkout />
@@ -72,11 +73,11 @@ export default function Log() {
 
 function RepeatWorkout({ id }: { id: string }) {
   const { data, isPending } = useWorkout(id)
-  // a deleted or unknown workout just gives a blank form
+  // unknown workout gives a blank form
   return <NewWorkout source={isPending ? undefined : data} loading={isPending} />
 }
 
-// waits for the account so the default date uses its timezone (usually already cached)
+// waits for the account so the default date uses its timezone
 function NewWorkout({ source, loading = false }: { source?: Workout; loading?: boolean }) {
   const { data: me, isPending } = useMe()
   if (!isPending && !loading) return <WorkoutForm source={source} userId={me?.id} />
@@ -116,18 +117,17 @@ function EditWorkout({ id }: { id: string }) {
   )
 }
 
-// source: a past workout whose exercises and sets prefill a new one
-// userId: set for new workouts, which are kept as a draft on this device until saved
+// source: past workout to prefill from. userId: new workouts only, saved as a draft
 function WorkoutForm({ workout, source, userId }: { workout?: Workout; source?: Workout; userId?: string }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [picking, setPicking] = useState(false)
-  // name typed in the picker when nothing matched, opens the new exercise dialog
+  // name typed in the picker that matched nothing
   const [creating, setCreating] = useState<string | null>(null)
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null)
   const today = useToday()
   const schema = useMemo(() => makeSchema(today), [today])
-  // read once: an unfinished workout wins over a fresh or repeated one
+  // read once, an unfinished workout wins over a repeat
   const [draft] = useState(() => (userId ? loadDraft<FormIn>(userId) : null))
   const [startedAt, setStartedAt] = useState(draft?.startedAt ?? null)
   const form = useForm<FormIn, unknown, FormOut>({
@@ -145,7 +145,7 @@ function WorkoutForm({ workout, source, userId }: { workout?: Workout; source?: 
       : (draft?.values ?? { performed_on: today, duration_min: '', notes: '', entries: source ? toFormEntries(source.sets) : [] }),
   })
 
-  // save as you go. only after a change or a start, so just opening the page doesn't leave a draft behind
+  // autosave, but only after a change or start so opening the page leaves no draft
   useEffect(() => {
     if (!userId) return
     const unsubscribe = form.subscribe({ formState: { values: true }, callback: ({ values }) => saveDraft(userId, { startedAt, values }) })
@@ -183,13 +183,16 @@ function WorkoutForm({ workout, source, userId }: { workout?: Workout; source?: 
   }
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
-    // a timed workout fills in its own duration unless one was typed
+    // timed workouts fill in an empty duration
     if (startedAt && !form.getValues('duration_min').trim()) form.setValue('duration_min', String(workoutMinutes(startedAt, Date.now())))
     return form.handleSubmit((v) => mutation.mutate(v))(e)
   }
 
-  function addExercise(ex: Exercise) {
-    entries.append({ exercise_id: ex.id, name: ex.name, sets: [emptySet] })
+  async function addExercise(ex: Exercise) {
+    // one empty set per set last time, falls back to one
+    const last = await queryClient.fetchQuery(lastSetsQuery(ex.id)).catch(() => [])
+    const hints = last.map((s) => ({ reps: String(s.reps), weight: s.weight == null ? '' : String(s.weight) }))
+    entries.append({ exercise_id: ex.id, name: ex.name, hints, sets: hints.length ? hints.map(() => emptySet) : [emptySet] })
     form.clearErrors('entries')
     setPicking(false)
   }
@@ -202,12 +205,12 @@ function WorkoutForm({ workout, source, userId }: { workout?: Workout; source?: 
           <LiveBar
             startedAt={startedAt}
             onStart={() => {
-              // a timed workout is happening now, so it's today's
+              // timed workouts are today's
               form.setValue('performed_on', today)
               setStartedAt(Date.now())
             }}
             onDiscard={discard}
-            // repeat was asked for, but the unfinished workout was kept instead
+            // repeat was asked for but the draft was kept
             keptDraft={!!(draft && source)}
           />
         )}
@@ -224,6 +227,7 @@ function WorkoutForm({ workout, source, userId }: { workout?: Workout; source?: 
               key={entry.id}
               index={i}
               name={entry.name}
+              hints={entry.hints}
               control={form.control}
               register={form.register}
               getValues={form.getValues}
@@ -282,9 +286,11 @@ function ExerciseBlock({
   errors,
   onRemove,
   onSetAdded,
+  hints = [],
 }: {
   index: number
   name: string
+  hints?: { reps: string; weight: string }[]
   control: Control<FormIn, unknown, FormOut>
   register: UseFormRegister<FormIn>
   getValues: UseFormGetValues<FormIn>
@@ -318,6 +324,7 @@ function ExerciseBlock({
                 <Input
                   id={`${id}-reps`}
                   inputMode="numeric"
+                  placeholder={hints[j]?.reps}
                   aria-label={`Set ${j + 1} reps`}
                   aria-invalid={!!err?.reps}
                   className="font-mono"
@@ -326,7 +333,7 @@ function ExerciseBlock({
                 <Input
                   id={`${id}-weight`}
                   inputMode="decimal"
-                  placeholder="—"
+                  placeholder={hints[j]?.weight || '—'}
                   aria-label={`Set ${j + 1} weight (optional)`}
                   aria-invalid={!!err?.weight}
                   className="font-mono"
@@ -360,7 +367,7 @@ function ExerciseBlock({
         onClick={() => {
           const last = getValues(`entries.${index}.sets`).at(-1)
           sets.append(last ? { ...last } : emptySet)
-          // adding the next set usually means the last one is done
+          // starts the rest timer
           onSetAdded()
         }}
       >
@@ -386,7 +393,7 @@ function ExercisePicker({
   const groups: Record<string, Exercise[]> = {}
   for (const e of data ?? []) (groups[e.muscle_group] ??= []).push(e)
   const name = search.trim()
-  // offered whenever the exact name isn't there, so "fly" still lets you add "Cable Fly" next to "Chest Fly"
+  // offered unless the exact name exists
   const canAdd = !!name && !isPending && !data?.some((e) => e.name.toLowerCase() === name.toLowerCase())
   return (
     <CommandDialog
@@ -396,7 +403,7 @@ function ExercisePicker({
         onOpenChange(o)
       }}
       title="Add exercise" description="Search exercises by name or muscle group" className="top-4">
-      {/* cmdk's fuzzy match is too loose ("pre" matched "Hip Thrust") */}
+      {/* cmdk's fuzzy match is too loose */}
       <Command filter={(value, search) => (value.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}>
       <CommandInput placeholder="Search exercises" value={search} onValueChange={setSearch} />
       <CommandList className="max-h-[min(70dvh,32rem)]">
@@ -412,7 +419,7 @@ function ExercisePicker({
         ))}
         {canAdd && (
           <CommandGroup heading="Not in the list?">
-            {/* value contains the search so the filter always keeps it. key remounts it as the search changes, cmdk doesn't pick up a new value otherwise */}
+            {/* key remounts it per search, cmdk ignores a changed value otherwise */}
             <CommandItem
               key={name}
               value={`${name} add new exercise`}
@@ -543,7 +550,7 @@ function LiveBar({
   )
 }
 
-// counts from a fixed start, so it's right again as soon as the page is back after a lock or reload
+// counts from a fixed start so it survives a lock or reload
 function Elapsed({ since }: { since: number }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {

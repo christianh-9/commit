@@ -38,7 +38,6 @@ export default function Home() {
 
 // an unfinished workout takes the place of starting a new one
 function StartActions({ userId }: { userId: string }) {
-  // read once on arrival, including how long ago it started
   const [{ draft, minutes }] = useState(() => {
     const draft = loadDraft<{ entries?: ReturnType<typeof toFormEntries> }>(userId)
     return { draft, minutes: draft?.startedAt ? Math.round((Date.now() - draft.startedAt) / 60_000) : null }
@@ -73,7 +72,7 @@ function StartActions({ userId }: { userId: string }) {
   )
 }
 
-// shares the history list's cache, the newest workout is the first one on its first page
+// newest workout from the history list's cache
 function RepeatLast() {
   const { data } = useWorkouts()
   const last = data?.pages[0]?.[0]

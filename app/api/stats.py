@@ -8,7 +8,13 @@ from sqlalchemy.dialects.postgresql import distinct_on
 
 from app.api.deps import CurrentUser, DbSession
 from app.models import Exercise, User, Workout, WorkoutSet
-from app.schemas.stats import HeapmapDay, LoggedExercise, ProgressPoint, StreakStats
+from app.schemas.stats import (
+    HeapmapDay,
+    LastSet,
+    LoggedExercise,
+    ProgressPoint,
+    StreakStats,
+)
 from app.schemas.workout import ExerciseRead
 from app.services.streaks import compute_streaks
 
@@ -82,3 +88,24 @@ async def exercise_progress(
         ProgressPoint(day=day, weight=weight, reps=reps)
         for day, weight, reps in result.all()
     ]
+
+
+@router.get("/exercises/{exercise_id}/last", response_model=list[LastSet])
+async def last_sets(
+    exercise_id: uuid.UUID, user: CurrentUser, db: DbSession
+) -> list[LastSet]:
+    latest = (
+        select(Workout.id)
+        .join(WorkoutSet, WorkoutSet.workout_id == Workout.id)
+        .where(Workout.user_id == user.id, WorkoutSet.exercise_id == exercise_id)
+        .order_by(Workout.performed_on.desc(), Workout.created_at.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
+    stmt = (
+        select(WorkoutSet.reps, WorkoutSet.weight)
+        .where(WorkoutSet.workout_id == latest, WorkoutSet.exercise_id == exercise_id)
+        .order_by(WorkoutSet.set_number)
+    )
+    result = await db.execute(stmt)
+    return [LastSet(reps=reps, weight=weight) for reps, weight in result.all()]

@@ -3,7 +3,7 @@ from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.stats import exercise_progress, logged_exercises
+from app.api.stats import exercise_progress, last_sets, logged_exercises
 from app.models import Exercise, User, Workout, WorkoutSet
 
 DAY1 = date(2026, 1, 5)
@@ -119,3 +119,42 @@ async def test_logged_exercises_most_recent_first(db: AsyncSession) -> None:
         ("Bench Press", DAY2),
         ("Pull-up", DAY1),
     ]
+
+
+async def test_last_sets_comes_from_newest_workout(db: AsyncSession) -> None:
+    me, _, bench, _ = await setup(db)
+    db.add_all(
+        [
+            workout(me, DAY1, (bench, 5, 100)),
+            workout(me, DAY2, (bench, 5, 110), (bench, 3, 120)),
+        ]
+    )
+    await db.flush()
+    result = await last_sets(bench.id, me, db)
+    assert [(s.reps, s.weight) for s in result] == [(5, 110), (3, 120)]
+
+
+async def test_last_sets_only_that_exercise(db: AsyncSession) -> None:
+    me, _, bench, pullup = await setup(db)
+    db.add(workout(me, DAY1, (bench, 5, 100), (pullup, 10, None)))
+    await db.flush()
+    result = await last_sets(bench.id, me, db)
+    assert [(s.reps, s.weight) for s in result] == [(5, 100)]
+
+
+async def test_last_sets_never_logged(db: AsyncSession) -> None:
+    me, _, bench, _ = await setup(db)
+    assert await last_sets(bench.id, me, db) == []
+
+
+async def test_last_sets_ignores_other_users(db: AsyncSession) -> None:
+    me, other, bench, _ = await setup(db)
+    db.add_all(
+        [
+            workout(me, DAY1, (bench, 5, 100)),
+            workout(other, DAY2, (bench, 1, 200)),
+        ]
+    )
+    await db.flush()
+    result = await last_sets(bench.id, me, db)
+    assert [(s.reps, s.weight) for s in result] == [(5, 100)]
