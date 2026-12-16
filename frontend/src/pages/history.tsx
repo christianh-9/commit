@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, Pencil, Plus, Repeat, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Pencil, Plus, Repeat, Trash2 } from 'lucide-react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { api, call } from '@/api/client'
@@ -78,8 +78,15 @@ function WorkoutCard({ workout }: { workout: Workout }) {
       <CollapsibleContent className="grid gap-4 border-t px-4 pt-3 pb-4">
         {groups.map(({ exercise, sets }) => (
           <div key={exercise.id} className="grid gap-1.5">
-            <p className="flex items-baseline justify-between gap-2">
-              <span className="font-semibold">{exercise.name}</span>
+            <p className="flex items-center justify-between gap-2">
+              {/* opens this exercise's chart */}
+              <Link
+                to={`/progress/${exercise.id}`}
+                className="-ml-1 inline-flex min-h-11 items-center gap-1 rounded-md px-1 font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                {exercise.name}
+                <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
+              </Link>
               <span className="text-xs text-muted-foreground capitalize">{exercise.muscle_group}</span>
             </p>
             <ol className="flex flex-wrap gap-1.5">
