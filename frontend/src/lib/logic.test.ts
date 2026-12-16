@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { buildHeatmap, clock, fieldErrors, formatSet, groupSets, isoDate, markRecords, nextOffset, secondsLeft, toFormEntries, todayIn } from './logic'
+import { buildHeatmap, clock, fieldErrors, formatSet, groupSets, isoDate, markRecords, nextOffset, secondsLeft, toFormEntries, todayIn, workoutMinutes } from './logic'
 
 describe('buildHeatmap', () => {
   test('fills every day of the past year ending today, oldest first', () => {
@@ -161,6 +161,11 @@ describe('clock', () => {
     expect(clock(60)).toBe('1:00')
     expect(clock(5)).toBe('0:05')
   })
+
+  test('adds hours once past an hour', () => {
+    expect(clock(3600)).toBe('1:00:00')
+    expect(clock(3725)).toBe('1:02:05')
+  })
 })
 
 describe('markRecords', () => {
@@ -181,5 +186,19 @@ describe('markRecords', () => {
 
   test('days without weight never beat weighted days', () => {
     expect(prs([point(10), point(null, 30)])).toEqual([true, false])
+  })
+})
+
+describe('workoutMinutes', () => {
+  const min = 60_000
+
+  test('rounds to the nearest minute', () => {
+    expect(workoutMinutes(0, 42 * min + 20_000)).toBe(42)
+    expect(workoutMinutes(0, 42 * min + 40_000)).toBe(43)
+  })
+
+  test('never below 1 or above 3 hours', () => {
+    expect(workoutMinutes(0, 10_000)).toBe(1)
+    expect(workoutMinutes(0, 9 * 60 * min)).toBe(180)
   })
 })
