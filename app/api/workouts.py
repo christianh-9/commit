@@ -51,21 +51,7 @@ async def validate_workout(data: WorkoutCreate, user: User, db: DbSession) -> No
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Workout date cannot be in the future",
         )
-    exercise_ids = {s.exercise_id for s in data.sets}
-    found = set(
-        await db.scalars(
-            select(Exercise.id).where(
-                Exercise.id.in_(exercise_ids),
-                or_(Exercise.user_id.is_(None), Exercise.user_id == user.id),
-            )
-        )
-    )
-    missing = exercise_ids - found
-    if missing:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=f"Unknown exercise id(s) : {', '.join(str(m) for m in missing)}",
-        )
+    await check_exercises({s.exercise_id for s in data.sets}, user, db)
 
 
 def build_sets(data: WorkoutCreate) -> list[WorkoutSet]:
@@ -202,3 +188,22 @@ async def rename_exercise(
     exercise.name = data.name
     await db.commit()
     return exercise
+
+
+async def check_exercises(
+    exercise_ids: set[uuid.UUID], user: User, db: DbSession
+) -> None:
+    found = set(
+        await db.scalars(
+            select(Exercise.id).where(
+                Exercise.id.in_(exercise_ids),
+                or_(Exercise.user_id.is_(None), Exercise.user_id == user.id),
+            )
+        )
+    )
+    missing = exercise_ids - found
+    if missing:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Unknown exercise id(s) : {', '.join(str(m) for m in missing)}",
+        )
