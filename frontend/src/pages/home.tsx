@@ -1,12 +1,12 @@
-import { Plus } from 'lucide-react'
+import { Plus, Repeat } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { ActivityCalendar } from 'react-activity-calendar'
 import 'react-activity-calendar/tooltips.css'
 import { Link } from 'react-router'
-import { useHeatmap, useMe, useStreak, useToday } from '@/api/queries'
+import { useHeatmap, useMe, useStreak, useToday, useWorkouts } from '@/api/queries'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { buildHeatmap } from '@/lib/logic'
+import { buildHeatmap, groupSets } from '@/lib/logic'
 import { useTheme } from '@/lib/theme'
 
 // github's green ramps, same values as --heat-* in index.css
@@ -36,7 +36,30 @@ export default function Home() {
           Log workout
         </Link>
       </Button>
+      <RepeatLast />
     </main>
+  )
+}
+
+// shares the history list's cache, the newest workout is the first one on its first page
+function RepeatLast() {
+  const { data } = useWorkouts()
+  const last = data?.pages[0]?.[0]
+  if (!last) return null
+  return (
+    <Button asChild variant="outline" size="lg" className="h-auto min-h-16 justify-start py-3 text-left">
+      <Link to={`/log?from=${last.id}`}>
+        <Repeat className="size-5" aria-hidden />
+        <span className="grid min-w-0">
+          <span>Repeat last workout</span>
+          <span className="truncate text-sm font-normal text-muted-foreground">
+            {groupSets(last.sets)
+              .map((g) => g.exercise.name)
+              .join(', ')}
+          </span>
+        </span>
+      </Link>
+    </Button>
   )
 }
 
