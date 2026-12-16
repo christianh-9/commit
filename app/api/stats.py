@@ -10,10 +10,10 @@ from app.api.deps import CurrentUser, DbSession
 from app.models import Exercise, User, Workout, WorkoutSet
 from app.schemas.stats import (
     HeapmapDay,
+    LastSet,
     LoggedExercise,
     ProgressPoint,
     StreakStats,
-    LastSet,
 )
 from app.schemas.workout import ExerciseRead
 from app.services.streaks import compute_streaks
