@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, Trash2, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Play, Plus, Trash2, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { useFieldArray, useForm, type Control, type FieldErrors, type UseFormGetValues, type UseFormRegister } from 'react-hook-form'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -19,7 +19,8 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { showApiError } from '@/lib/forms'
-import { toFormEntries, type Exercise } from '@/lib/logic'
+import { clearDraft, loadDraft, saveDraft } from '@/lib/draft'
+import { clock, toFormEntries, workoutMinutes, type Exercise } from '@/lib/logic'
 
 // inputs are strings, convert them to numbers
 const optionalNumber = (schema: z.ZodNumber) =>
@@ -77,8 +78,8 @@ function RepeatWorkout({ id }: { id: string }) {
 
 // waits for the account so the default date uses its timezone (usually already cached)
 function NewWorkout({ source, loading = false }: { source?: Workout; loading?: boolean }) {
-  const { isPending } = useMe()
-  if (!isPending && !loading) return <WorkoutForm source={source} />
+  const { data: me, isPending } = useMe()
+  if (!isPending && !loading) return <WorkoutForm source={source} userId={me?.id} />
   return (
     <main>
       <PageHeader title="Log workout" />
@@ -116,7 +117,8 @@ function EditWorkout({ id }: { id: string }) {
 }
 
 // source: a past workout whose exercises and sets prefill a new one
-function WorkoutForm({ workout, source }: { workout?: Workout; source?: Workout }) {
+// userId: set for new workouts, which are kept as a draft on this device until saved
+function WorkoutForm({ workout, source, userId }: { workout?: Workout; source?: Workout; userId?: string }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [picking, setPicking] = useState(false)
@@ -125,6 +127,9 @@ function WorkoutForm({ workout, source }: { workout?: Workout; source?: Workout 
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null)
   const today = useToday()
   const schema = useMemo(() => makeSchema(today), [today])
+  // read once: an unfinished workout wins over a fresh or repeated one
+  const [draft] = useState(() => (userId ? loadDraft<FormIn>(userId) : null))
+  const [startedAt, setStartedAt] = useState(draft?.startedAt ?? null)
   const form = useForm<FormIn, unknown, FormOut>({
     resolver: zodResolver(schema),
     // onBlur so a newly added set isn't flagged as empty right away
@@ -137,8 +142,16 @@ function WorkoutForm({ workout, source }: { workout?: Workout; source?: Workout 
           notes: workout.notes ?? '',
           entries: toFormEntries(workout.sets),
         }
-      : { performed_on: today, duration_min: '', notes: '', entries: source ? toFormEntries(source.sets) : [] },
+      : (draft?.values ?? { performed_on: today, duration_min: '', notes: '', entries: source ? toFormEntries(source.sets) : [] }),
   })
+
+  // save as you go. only after a change or a start, so just opening the page doesn't leave a draft behind
+  useEffect(() => {
+    if (!userId) return
+    const unsubscribe = form.subscribe({ formState: { values: true }, callback: ({ values }) => saveDraft(userId, { startedAt, values }) })
+    if (startedAt) saveDraft(userId, { startedAt, values: form.getValues() })
+    return unsubscribe
+  }, [form, userId, startedAt])
   const entries = useFieldArray({ control: form.control, name: 'entries' })
   const { errors } = form.formState
 
@@ -156,11 +169,24 @@ function WorkoutForm({ workout, source }: { workout?: Workout; source?: Workout 
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['stats'] })
       queryClient.invalidateQueries({ queryKey: keys.workouts })
+      if (userId) clearDraft(userId)
       toast.success(workout ? 'Workout updated' : 'Workout saved')
       navigate(workout ? '/history' : '/')
     },
     onError: (err) => showApiError(err, form.setError, ['performed_on', 'duration_min', 'notes']),
   })
+
+  function discard() {
+    if (!userId || !confirm('Discard this workout? What you logged so far will be lost.')) return
+    clearDraft(userId)
+    navigate('/')
+  }
+
+  function submit(e: React.FormEvent<HTMLFormElement>) {
+    // a timed workout fills in its own duration unless one was typed
+    if (startedAt && !form.getValues('duration_min').trim()) form.setValue('duration_min', String(workoutMinutes(startedAt, Date.now())))
+    return form.handleSubmit((v) => mutation.mutate(v))(e)
+  }
 
   function addExercise(ex: Exercise) {
     entries.append({ exercise_id: ex.id, name: ex.name, sets: [emptySet] })
@@ -171,9 +197,22 @@ function WorkoutForm({ workout, source }: { workout?: Workout; source?: Workout 
   return (
     <main>
       <PageHeader title={workout ? 'Edit workout' : 'Log workout'} />
-      <form noValidate onSubmit={form.handleSubmit((v) => mutation.mutate(v))} className="grid gap-5 px-4">
-        <Field id="performed_on" label="Date" error={errors.performed_on?.message}>
-          <Input id="performed_on" type="date" max={today} aria-invalid={!!errors.performed_on} aria-describedby="performed_on-error" {...form.register('performed_on')} />
+      <form noValidate onSubmit={submit} className="grid gap-5 px-4">
+        {userId && (
+          <LiveBar
+            startedAt={startedAt}
+            onStart={() => {
+              // a timed workout is happening now, so it's today's
+              form.setValue('performed_on', today)
+              setStartedAt(Date.now())
+            }}
+            onDiscard={discard}
+            // repeat was asked for, but the unfinished workout was kept instead
+            keptDraft={!!(draft && source)}
+          />
+        )}
+        <Field id="performed_on" label="Date" error={errors.performed_on?.message} hint={startedAt ? 'Timed workouts are logged for the day you start them' : undefined}>
+          <Input id="performed_on" type="date" max={today} readOnly={!!startedAt} aria-invalid={!!errors.performed_on} aria-describedby="performed_on-error" {...form.register('performed_on')} />
         </Field>
 
         <section aria-labelledby="exercises-heading" className="grid gap-3">
@@ -203,7 +242,12 @@ function WorkoutForm({ workout, source }: { workout?: Workout; source?: Workout 
           ) : null}
         </section>
 
-        <Field id="duration_min" label="Duration in minutes (optional)" error={errors.duration_min?.message}>
+        <Field
+          id="duration_min"
+          label="Duration in minutes (optional)"
+          error={errors.duration_min?.message}
+          hint={startedAt ? 'Leave empty to use the timer, up to 3 hours' : undefined}
+        >
           <Input id="duration_min" inputMode="numeric" aria-invalid={!!errors.duration_min} aria-describedby="duration_min-error" {...form.register('duration_min')} />
         </Field>
         <Field id="notes" label="Notes (optional)" error={errors.notes?.message}>
@@ -461,4 +505,50 @@ function NewExercise({ name, onClose, onCreated }: { name: string; onClose: () =
       </DialogContent>
     </Dialog>
   )
+}
+
+function LiveBar({
+  startedAt,
+  onStart,
+  onDiscard,
+  keptDraft,
+}: {
+  startedAt: number | null
+  onStart: () => void
+  onDiscard: () => void
+  keptDraft: boolean
+}) {
+  return (
+    <section aria-label="Workout timer" className="grid gap-2 rounded-2xl border bg-card p-3">
+      {keptDraft && <p className="px-1 text-sm text-muted-foreground">You have a workout in progress. Save or discard it to repeat another.</p>}
+      <div className="flex items-center gap-2">
+        {startedAt ? (
+          <p className="flex flex-1 items-baseline gap-2 pl-1">
+            <span className="text-sm text-muted-foreground">In progress</span>
+            <Elapsed since={startedAt} />
+          </p>
+        ) : (
+          <p className="flex-1 pl-1 text-sm text-muted-foreground">Time this workout. Duration fills in when you save.</p>
+        )}
+        {!startedAt && (
+          <Button type="button" variant="outline" onClick={onStart}>
+            <Play aria-hidden /> Start
+          </Button>
+        )}
+        <Button type="button" variant="ghost" className="text-destructive" onClick={onDiscard}>
+          Discard
+        </Button>
+      </div>
+    </section>
+  )
+}
+
+// counts from a fixed start, so it's right again as soon as the page is back after a lock or reload
+function Elapsed({ since }: { since: number }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  return <span className="font-mono text-2xl font-bold tabular-nums">{clock(Math.max(0, Math.floor((now - since) / 1000)))}</span>
 }
