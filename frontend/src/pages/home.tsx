@@ -1,12 +1,13 @@
-import { Plus, Repeat } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { Play, Plus, Repeat } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { ActivityCalendar } from 'react-activity-calendar'
 import 'react-activity-calendar/tooltips.css'
 import { Link } from 'react-router'
 import { useHeatmap, useMe, useStreak, useToday, useWorkouts } from '@/api/queries'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { buildHeatmap, groupSets } from '@/lib/logic'
+import { loadDraft } from '@/lib/draft'
+import { buildHeatmap, groupSets, toFormEntries } from '@/lib/logic'
 import { useTheme } from '@/lib/theme'
 
 // github's green ramps, same values as --heat-* in index.css
@@ -30,14 +31,45 @@ export default function Home() {
       </header>
       <StreakCard />
       <HeatmapCard />
-      <Button asChild size="lg" className="h-16 text-lg">
-        <Link to="/log">
-          <Plus className="size-6" aria-hidden />
-          Log workout
-        </Link>
-      </Button>
-      <RepeatLast />
+      {me.data && <StartActions userId={me.data.id} />}
     </main>
+  )
+}
+
+// an unfinished workout takes the place of starting a new one
+function StartActions({ userId }: { userId: string }) {
+  // read once on arrival, including how long ago it started
+  const [{ draft, minutes }] = useState(() => {
+    const draft = loadDraft<{ entries?: ReturnType<typeof toFormEntries> }>(userId)
+    return { draft, minutes: draft?.startedAt ? Math.round((Date.now() - draft.startedAt) / 60_000) : null }
+  })
+  if (!draft)
+    return (
+      <>
+        <Button asChild size="lg" className="h-16 text-lg">
+          <Link to="/log">
+            <Plus className="size-6" aria-hidden />
+            Log workout
+          </Link>
+        </Button>
+        <RepeatLast />
+      </>
+    )
+  const names = (draft.values.entries ?? []).map((e) => e.name).join(', ')
+  return (
+    <Button asChild size="lg" className="h-auto min-h-16 justify-start py-3 text-left text-lg">
+      <Link to="/log">
+        <Play className="size-6" aria-hidden />
+        <span className="grid min-w-0">
+          <span>Resume workout</span>
+          <span className="truncate text-sm font-normal opacity-80">
+            {[minutes ? `Started ${minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`} ago` : null, names || null]
+              .filter(Boolean)
+              .join(' · ') || 'Not saved yet'}
+          </span>
+        </span>
+      </Link>
+    </Button>
   )
 }
 
