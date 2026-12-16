@@ -1,5 +1,4 @@
-// the new workout being logged, kept on this device so a reload or a locked phone doesn't lose it.
-// keyed by user so a shared phone never shows someone else's draft
+// the unsaved new workout, kept on this device per user
 export type Draft<T> = { startedAt: number | null; values: T }
 
 const key = (userId: string) => `commit.draft.${userId}`

@@ -48,7 +48,7 @@ export function formatSet({ reps, weight }: { reps: number; weight?: number | nu
   return weight == null ? `${reps} reps` : `${reps} × ${weight}`
 }
 
-// saved sets -> the log form's entries. groups only consecutive sets so the order survives a save
+// saved sets -> form entries, grouping only consecutive sets to keep the order
 export function toFormEntries(sets: SetRead[]) {
   const entries: { exercise_id: string; name: string; sets: { reps: string; weight: string }[] }[] = []
   for (const s of sets) {
@@ -74,7 +74,7 @@ export function nextOffset(pages: unknown[][], pageSize: number): number | undef
   return pages.at(-1)?.length === pageSize ? pages.length * pageSize : undefined
 }
 
-// whole seconds until endsAt, counted from a fixed end time so a locked screen doesn't make it drift
+// from a fixed end time so a locked screen doesn't drift
 export function secondsLeft(endsAt: number, now: number): number {
   return Math.max(0, Math.ceil((endsAt - now) / 1000))
 }
@@ -87,8 +87,7 @@ export function clock(seconds: number): string {
   return h ? `${h}:${pad(m)}:${pad(seconds % 60)}` : `${m}:${pad(seconds % 60)}`
 }
 
-// minutes for the duration field from a running workout. capped so a workout left open overnight
-// doesn't save as 9 hours, and at least 1 because the server rejects 0
+// timer -> duration, 1 to 180 minutes so a forgotten workout isn't saved as 9 hours
 export const MAX_TIMED_MINUTES = 180
 export function workoutMinutes(startedAt: number, now: number): number {
   return Math.min(MAX_TIMED_MINUTES, Math.max(1, Math.round((now - startedAt) / 60_000)))

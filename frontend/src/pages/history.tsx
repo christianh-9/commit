@@ -79,7 +79,6 @@ function WorkoutCard({ workout }: { workout: Workout }) {
         {groups.map(({ exercise, sets }) => (
           <div key={exercise.id} className="grid gap-1.5">
             <p className="flex items-center justify-between gap-2">
-              {/* opens this exercise's chart */}
               <Link
                 to={`/progress/${exercise.id}`}
                 className="-ml-1 inline-flex min-h-11 items-center gap-1 rounded-md px-1 font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
