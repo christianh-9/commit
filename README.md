@@ -11,9 +11,11 @@ A workout tracker built for your phone. You log what you lift, pick how many day
 - A weekly streak. A week (Monday to Sunday, in your own timezone) counts when you train on at least your target number of days, and the streak is the number of weeks in a row you hit it.
 - A heatmap of the past 365 days, shaded by how many workouts you logged each day.
 - Workout history, 30 at a time, with expandable cards where sets are grouped by exercise. You can edit a workout or delete it.
-- Repeating a workout from history, prefilled with its exercises and sets.
+- Repeating a workout from history, prefilled with its exercises and sets, or your last workout from home.
+- Timing a workout as you log it. The workout in progress is saved on your device, so you can resume it from home after a reload, and its duration fills in when you save.
+- Adding an exercise shows the sets from the last time you did it as hints.
 - A rest timer that starts when you add a set.
-- Progress per exercise: your heaviest set each workout day, charted, with personal records marked.
+- Progress per exercise: your heaviest set each workout day, charted, with personal records marked. Exercise names in history link to it.
 - Your own exercises: add one from the picker when it isn't in the list, and rename it in settings. Only you see the ones you add.
 - Settings for your name, weekly target, timezone and theme (light, dark or system), and an option to delete your account.
 
@@ -123,6 +125,7 @@ npm run build                 # type-checks and builds to dist/
 | `GET` | `/stats/heatmap` | Workout counts per day for the past year |
 | `GET` | `/stats/exercises` | Exercises you've logged, most recent first |
 | `GET` | `/stats/exercises/{id}/progress` | Heaviest set per workout day for one exercise |
+| `GET` | `/stats/exercises/{id}/last` | Sets from the last workout with this exercise |
 | `GET` | `/health` | Checks that the database answers |
 
 With the API running, interactive docs are at http://localhost:8000/docs.
