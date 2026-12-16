@@ -79,9 +79,19 @@ export function secondsLeft(endsAt: number, now: number): number {
   return Math.max(0, Math.ceil((endsAt - now) / 1000))
 }
 
-// 84 -> "1:24"
+// 84 -> "1:24", 3725 -> "1:02:05"
 export function clock(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  return h ? `${h}:${pad(m)}:${pad(seconds % 60)}` : `${m}:${pad(seconds % 60)}`
+}
+
+// minutes for the duration field from a running workout. capped so a workout left open overnight
+// doesn't save as 9 hours, and at least 1 because the server rejects 0
+export const MAX_TIMED_MINUTES = 180
+export function workoutMinutes(startedAt: number, now: number): number {
+  return Math.min(MAX_TIMED_MINUTES, Math.max(1, Math.round((now - startedAt) / 60_000)))
 }
 
 // the number a progress point is judged by: weight when the exercise has any, otherwise reps
