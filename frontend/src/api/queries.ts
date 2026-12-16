@@ -10,6 +10,7 @@ export const keys = {
   loggedExercises: ['stats', 'exercises'],
   exercises: ['exercises'],
   workouts: ['workouts'],
+  templates: ['templates'],
 } as const
 
 export const useMe = () => useQuery({ queryKey: keys.me, queryFn: () => call(api.GET('/users/me')) })
@@ -35,6 +36,7 @@ export const lastSetsQuery = (id: string) => ({
 })
 export const useExercises = () =>
   useQuery({ queryKey: keys.exercises, queryFn: () => call(api.GET('/exercises')), staleTime: Infinity })
+export const useTemplates = () => useQuery({ queryKey: keys.templates, queryFn: () => call(api.GET('/templates')) })
 const PAGE_SIZE = 30
 
 // newest first, 30 at a time

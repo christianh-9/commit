@@ -1,13 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { LogOut, Monitor, Moon, Pencil, Sun, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { api, call, token } from '@/api/client'
-import { keys, useExercises, useMe } from '@/api/queries'
+import { keys, useExercises, useMe, useTemplates } from '@/api/queries'
 import { DaysPicker, Field, TimezoneSelect } from '@/components/field'
 import { PageHeader } from '@/components/layout'
 import {
@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { showApiError } from '@/lib/forms'
+import type { components } from '@/api/schema'
 import type { Exercise } from '@/lib/logic'
 import { useTheme, type Preference } from '@/lib/theme'
 
@@ -104,6 +105,7 @@ export default function Settings() {
           </div>
         )}
         <YourExercises />
+        <YourTemplates />
         <Appearance />
         <Button variant="outline" size="lg" className="text-destructive" onClick={logout}>
           <LogOut aria-hidden /> Log out
@@ -235,33 +237,120 @@ function YourExercises() {
 
 function ExerciseRow({ exercise }: { exercise: Exercise }) {
   const queryClient = useQueryClient()
-  const [editing, setEditing] = useState(false)
-  const [name, setName] = useState(exercise.name)
-  const [error, setError] = useState<string | null>(null)
-  const id = `rename-${exercise.id}`
-  const mutation = useMutation({
-    mutationFn: () => call(api.PATCH('/exercises/{exercise_id}', { params: { path: { exercise_id: exercise.id } }, body: { name: name.trim() } })),
+  return (
+    <NameRow
+      id={`rename-${exercise.id}`}
+      name={exercise.name}
+      detail={<span className="capitalize">{exercise.muscle_group}</span>}
+      rename={(name) => call(api.PATCH('/exercises/{exercise_id}', { params: { path: { exercise_id: exercise.id } }, body: { name } }))}
+      onRenamed={() => {
+        // past workouts, progress and templates show the name too
+        for (const queryKey of [keys.exercises, keys.workouts, keys.templates, ['stats']]) queryClient.invalidateQueries({ queryKey })
+        toast.success('Exercise renamed')
+      }}
+    />
+  )
+}
+
+type Template = components['schemas']['TemplateRead']
+
+function YourTemplates() {
+  const { data } = useTemplates()
+  return (
+    <section aria-labelledby="templates-heading" className="grid gap-3">
+      <h2 id="templates-heading" className="text-sm font-semibold">
+        Your templates
+      </h2>
+      {!data?.length ? (
+        <p className="text-sm text-muted-foreground">Save a workout's exercises as a template from the log page, then start from it on the home screen.</p>
+      ) : (
+        <ul className="grid divide-y rounded-2xl border bg-card">
+          {data.map((t) => (
+            <TemplateRow key={t.id} template={t} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function TemplateRow({ template }: { template: Template }) {
+  const queryClient = useQueryClient()
+  const refresh = () => queryClient.invalidateQueries({ queryKey: keys.templates })
+  const remove = useMutation({
+    mutationFn: () => call(api.DELETE('/templates/{template_id}', { params: { path: { template_id: template.id } } })),
     onSuccess: () => {
-      // past workouts and progress show the name too
-      queryClient.invalidateQueries({ queryKey: keys.exercises })
-      queryClient.invalidateQueries({ queryKey: keys.workouts })
-      queryClient.invalidateQueries({ queryKey: ['stats'] })
+      refresh()
+      toast.success('Template deleted')
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  return (
+    <NameRow
+      id={`rename-${template.id}`}
+      name={template.name}
+      detail={template.exercises.map((te) => te.exercise.name).join(', ')}
+      rename={(name) => call(api.PATCH('/templates/{template_id}', { params: { path: { template_id: template.id } }, body: { name } }))}
+      onRenamed={() => {
+        refresh()
+        toast.success('Template renamed')
+      }}
+      actions={
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="text-destructive"
+          aria-label={`Delete ${template.name}`}
+          disabled={remove.isPending}
+          onClick={() => confirm(`Delete the template "${template.name}"? Your workouts aren't affected.`) && remove.mutate()}
+        >
+          <Trash2 aria-hidden />
+        </Button>
+      }
+    />
+  )
+}
+
+// a list row whose name can be edited in place
+function NameRow({
+  id,
+  name: current,
+  detail,
+  rename,
+  onRenamed,
+  actions,
+}: {
+  id: string
+  name: string
+  detail: ReactNode
+  rename: (name: string) => Promise<unknown>
+  onRenamed: () => void
+  actions?: ReactNode
+}) {
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(current)
+  const [error, setError] = useState<string | null>(null)
+  const mutation = useMutation({
+    mutationFn: () => rename(name.trim()),
+    onSuccess: () => {
       setEditing(false)
-      toast.success('Exercise renamed')
+      onRenamed()
     },
     onError: (err) => setError(err.message),
   })
 
   if (!editing)
     return (
-      <li className="flex items-center gap-3 py-1 pr-1 pl-4">
+      <li className="flex items-center gap-1 py-1 pr-1 pl-4">
         <span className="grid min-w-0 flex-1">
-          <span className="truncate font-semibold">{exercise.name}</span>
-          <span className="text-sm text-muted-foreground capitalize">{exercise.muscle_group}</span>
+          <span className="truncate font-semibold">{current}</span>
+          <span className="truncate text-sm text-muted-foreground">{detail}</span>
         </span>
-        <Button type="button" variant="ghost" size="icon" aria-label={`Rename ${exercise.name}`} onClick={() => setEditing(true)}>
+        <Button type="button" variant="ghost" size="icon" aria-label={`Rename ${current}`} onClick={() => setEditing(true)}>
           <Pencil aria-hidden />
         </Button>
+        {actions}
       </li>
     )
 
@@ -277,7 +366,7 @@ function ExerciseRow({ exercise }: { exercise: Exercise }) {
           mutation.mutate()
         }}
       >
-        <Field id={id} label={`Rename ${exercise.name}`} error={error ?? undefined}>
+        <Field id={id} label={`Rename ${current}`} error={error ?? undefined}>
           <Input id={id} autoFocus maxLength={100} value={name} aria-invalid={!!error} aria-describedby={`${id}-error`} onChange={(e) => setName(e.target.value)} />
         </Field>
         <div className="flex justify-end gap-2">
@@ -285,7 +374,7 @@ function ExerciseRow({ exercise }: { exercise: Exercise }) {
             type="button"
             variant="outline"
             onClick={() => {
-              setName(exercise.name)
+              setName(current)
               setError(null)
               setEditing(false)
             }}

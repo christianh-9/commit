@@ -1,13 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Play, Plus, Trash2, X } from 'lucide-react'
+import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query'
+import { BookmarkPlus, Play, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useFieldArray, useForm, type Control, type FieldErrors, type UseFormGetValues, type UseFormRegister } from 'react-hook-form'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { api, call } from '@/api/client'
-import { keys, lastSetsQuery, useExercises, useMe, useToday, useWorkout } from '@/api/queries'
+import { keys, lastSetsQuery, useExercises, useMe, useTemplates, useToday, useWorkout } from '@/api/queries'
 import type { components } from '@/api/schema'
 import { Field } from '@/components/field'
 import { PageHeader } from '@/components/layout'
@@ -60,27 +60,47 @@ type FormOut = z.output<ReturnType<typeof makeSchema>>
 const emptySet = { reps: '', weight: '' }
 
 type Workout = components['schemas']['WorkoutRead']
+type Entry = FormIn['entries'][number]
+type LastSet = components['schemas']['LastSet']
 
-// /log for a new workout, /log?from=:id to start from a past one, /workouts/:id/edit to change one
+// one empty set per set last time with its numbers as hints, or one empty set
+function hintedEntry(ex: { id: string; name: string }, last: LastSet[] = []): Entry {
+  const hints = last.map((s) => ({ reps: String(s.reps), weight: s.weight == null ? '' : String(s.weight) }))
+  return { exercise_id: ex.id, name: ex.name, hints, sets: hints.length ? hints.map(() => emptySet) : [emptySet] }
+}
+
+// /log for a new workout, ?from=:id to repeat one, ?template=:id to start from a template, /workouts/:id/edit to change one
 export default function Log() {
   const { id } = useParams()
-  const from = useSearchParams()[0].get('from')
+  const [params] = useSearchParams()
+  const from = params.get('from')
+  const template = params.get('template')
   // key: a fresh form per workout
   if (id) return <EditWorkout key={id} id={id} />
   if (from) return <RepeatWorkout key={from} id={from} />
+  if (template) return <TemplateWorkout key={template} id={template} />
   return <NewWorkout />
 }
 
 function RepeatWorkout({ id }: { id: string }) {
   const { data, isPending } = useWorkout(id)
   // unknown workout gives a blank form
-  return <NewWorkout source={isPending ? undefined : data} loading={isPending} />
+  return <NewWorkout start={data && toFormEntries(data.sets)} loading={isPending} />
+}
+
+function TemplateWorkout({ id }: { id: string }) {
+  const { data, isPending } = useTemplates()
+  const exercises = data?.find((t) => t.id === id)?.exercises.map((te) => te.exercise) ?? []
+  // failed lookups just mean no hints
+  const last = useQueries({ queries: exercises.map((ex) => ({ ...lastSetsQuery(ex.id), retry: false })) })
+  const loading = isPending || last.some((q) => q.isPending)
+  return <NewWorkout start={loading ? undefined : exercises.map((ex, i) => hintedEntry(ex, last[i].data))} loading={loading} />
 }
 
 // waits for the account so the default date uses its timezone
-function NewWorkout({ source, loading = false }: { source?: Workout; loading?: boolean }) {
+function NewWorkout({ start, loading = false }: { start?: Entry[]; loading?: boolean }) {
   const { data: me, isPending } = useMe()
-  if (!isPending && !loading) return <WorkoutForm source={source} userId={me?.id} />
+  if (!isPending && !loading) return <WorkoutForm start={start?.length ? start : undefined} userId={me?.id} />
   return (
     <main>
       <PageHeader title="Log workout" />
@@ -117,14 +137,15 @@ function EditWorkout({ id }: { id: string }) {
   )
 }
 
-// source: past workout to prefill from. userId: new workouts only, saved as a draft
-function WorkoutForm({ workout, source, userId }: { workout?: Workout; source?: Workout; userId?: string }) {
+// start: entries to prefill. userId: new workouts only, saved as a draft
+function WorkoutForm({ workout, start, userId }: { workout?: Workout; start?: Entry[]; userId?: string }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [picking, setPicking] = useState(false)
   // name typed in the picker that matched nothing
   const [creating, setCreating] = useState<string | null>(null)
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null)
+  const [savingTemplate, setSavingTemplate] = useState(false)
   const today = useToday()
   const schema = useMemo(() => makeSchema(today), [today])
   // read once, an unfinished workout wins over a repeat
@@ -142,7 +163,7 @@ function WorkoutForm({ workout, source, userId }: { workout?: Workout; source?: 
           notes: workout.notes ?? '',
           entries: toFormEntries(workout.sets),
         }
-      : (draft?.values ?? { performed_on: today, duration_min: '', notes: '', entries: source ? toFormEntries(source.sets) : [] }),
+      : (draft?.values ?? { performed_on: today, duration_min: '', notes: '', entries: start ?? [] }),
   })
 
   // autosave, but only after a change or start so opening the page leaves no draft
@@ -189,10 +210,8 @@ function WorkoutForm({ workout, source, userId }: { workout?: Workout; source?: 
   }
 
   async function addExercise(ex: Exercise) {
-    // one empty set per set last time, falls back to one
     const last = await queryClient.fetchQuery(lastSetsQuery(ex.id)).catch(() => [])
-    const hints = last.map((s) => ({ reps: String(s.reps), weight: s.weight == null ? '' : String(s.weight) }))
-    entries.append({ exercise_id: ex.id, name: ex.name, hints, sets: hints.length ? hints.map(() => emptySet) : [emptySet] })
+    entries.append(hintedEntry(ex, last))
     form.clearErrors('entries')
     setPicking(false)
   }
@@ -211,7 +230,7 @@ function WorkoutForm({ workout, source, userId }: { workout?: Workout; source?: 
             }}
             onDiscard={discard}
             // repeat was asked for but the draft was kept
-            keptDraft={!!(draft && source)}
+            keptDraft={!!(draft && start)}
           />
         )}
         <Field id="performed_on" label="Date" error={errors.performed_on?.message} hint={startedAt ? 'Timed workouts are logged for the day you start them' : undefined}>
@@ -239,6 +258,11 @@ function WorkoutForm({ workout, source, userId }: { workout?: Workout; source?: 
           <Button type="button" variant="outline" className="h-14 border-dashed text-base" onClick={() => setPicking(true)}>
             <Plus aria-hidden /> Add exercise
           </Button>
+          {entries.fields.length > 0 && (
+            <Button type="button" variant="ghost" className="justify-self-start text-primary" onClick={() => setSavingTemplate(true)}>
+              <BookmarkPlus aria-hidden /> Save as template
+            </Button>
+          )}
           {errors.entries?.root?.message || errors.entries?.message ? (
             <p role="alert" className="text-sm text-destructive">
               {errors.entries?.root?.message ?? errors.entries?.message}
@@ -272,6 +296,7 @@ function WorkoutForm({ workout, source, userId }: { workout?: Workout; source?: 
           setCreating(name)
         }}
       />
+      {savingTemplate && <SaveTemplate exerciseIds={form.getValues('entries').map((e) => e.exercise_id)} onClose={() => setSavingTemplate(false)} />}
       {creating !== null && <NewExercise name={creating} onClose={() => setCreating(null)} onCreated={addExercise} />}
     </main>
   )
@@ -506,6 +531,63 @@ function NewExercise({ name, onClose, onCreated }: { name: string; onClose: () =
             </Button>
             <Button type="submit" disabled={mutation.isPending}>
               {mutation.isPending ? 'Adding…' : 'Add exercise'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function SaveTemplate({ exerciseIds, onClose }: { exerciseIds: string[]; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const [name, setName] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const mutation = useMutation({
+    mutationFn: () => call(api.POST('/templates', { body: { name: name.trim(), exercise_ids: exerciseIds } })),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: keys.templates })
+      toast.success('Template saved')
+      onClose()
+    },
+    onError: (err) => setError(err.message),
+  })
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Save as template</DialogTitle>
+          <DialogDescription>Saves these exercises in this order. Start from it on the home screen.</DialogDescription>
+        </DialogHeader>
+        <form
+          noValidate
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!name.trim()) return setError('Enter a name')
+            setError(null)
+            mutation.mutate()
+          }}
+        >
+          <Field id="template-name" label="Name" error={error ?? undefined}>
+            <Input
+              id="template-name"
+              autoFocus
+              maxLength={100}
+              placeholder="Leg day"
+              value={name}
+              aria-invalid={!!error}
+              aria-describedby="template-name-error"
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={mutation.isPending}>
+              {mutation.isPending ? 'Saving…' : 'Save template'}
             </Button>
           </DialogFooter>
         </form>

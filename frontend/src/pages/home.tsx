@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ActivityCalendar } from 'react-activity-calendar'
 import 'react-activity-calendar/tooltips.css'
 import { Link } from 'react-router'
-import { useHeatmap, useMe, useStreak, useToday, useWorkouts } from '@/api/queries'
+import { useHeatmap, useMe, useStreak, useTemplates, useToday, useWorkouts } from '@/api/queries'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { loadDraft } from '@/lib/draft'
@@ -52,6 +52,7 @@ function StartActions({ userId }: { userId: string }) {
           </Link>
         </Button>
         <RepeatLast />
+        <Templates />
       </>
     )
   const names = (draft.values.entries ?? []).map((e) => e.name).join(', ')
@@ -69,6 +70,28 @@ function StartActions({ userId }: { userId: string }) {
         </span>
       </Link>
     </Button>
+  )
+}
+
+function Templates() {
+  const { data } = useTemplates()
+  if (!data?.length) return null
+  return (
+    <section aria-labelledby="templates-heading" className="grid gap-2">
+      <h2 id="templates-heading" className="text-sm font-semibold text-muted-foreground">
+        Start from a template
+      </h2>
+      {data.map((t) => (
+        <Button key={t.id} asChild variant="outline" size="lg" className="h-auto min-h-14 justify-start py-2.5 text-left">
+          <Link to={`/log?template=${t.id}`}>
+            <span className="grid min-w-0">
+              <span className="truncate">{t.name}</span>
+              <span className="truncate text-sm font-normal text-muted-foreground">{t.exercises.map((te) => te.exercise.name).join(', ')}</span>
+            </span>
+          </Link>
+        </Button>
+      ))}
+    </section>
   )
 }
 
