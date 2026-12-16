@@ -7,7 +7,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { api, call } from '@/api/client'
-import { keys, useExercises, useMe, useToday, useWorkout } from '@/api/queries'
+import { keys, lastSetsQuery, useExercises, useMe, useToday, useWorkout } from '@/api/queries'
 import type { components } from '@/api/schema'
 import { Field } from '@/components/field'
 import { PageHeader } from '@/components/layout'
@@ -41,6 +41,8 @@ const makeSchema = (today: string) =>
         z.object({
           exercise_id: z.string(),
           name: z.string(),
+          // last time's sets, shown as gray placeholders. never saved
+          hints: z.array(z.object({ reps: z.string(), weight: z.string() })).optional(),
           sets: z
             .array(
               z.object({
@@ -188,8 +190,11 @@ function WorkoutForm({ workout, source, userId }: { workout?: Workout; source?: 
     return form.handleSubmit((v) => mutation.mutate(v))(e)
   }
 
-  function addExercise(ex: Exercise) {
-    entries.append({ exercise_id: ex.id, name: ex.name, sets: [emptySet] })
+  async function addExercise(ex: Exercise) {
+    // as many empty sets as last time, with last time's numbers as hints. no history (or offline) gives one empty set
+    const last = await queryClient.fetchQuery(lastSetsQuery(ex.id)).catch(() => [])
+    const hints = last.map((s) => ({ reps: String(s.reps), weight: s.weight == null ? '' : String(s.weight) }))
+    entries.append({ exercise_id: ex.id, name: ex.name, hints, sets: hints.length ? hints.map(() => emptySet) : [emptySet] })
     form.clearErrors('entries')
     setPicking(false)
   }
@@ -224,6 +229,7 @@ function WorkoutForm({ workout, source, userId }: { workout?: Workout; source?: 
               key={entry.id}
               index={i}
               name={entry.name}
+              hints={entry.hints}
               control={form.control}
               register={form.register}
               getValues={form.getValues}
@@ -282,9 +288,11 @@ function ExerciseBlock({
   errors,
   onRemove,
   onSetAdded,
+  hints = [],
 }: {
   index: number
   name: string
+  hints?: { reps: string; weight: string }[]
   control: Control<FormIn, unknown, FormOut>
   register: UseFormRegister<FormIn>
   getValues: UseFormGetValues<FormIn>
@@ -318,6 +326,7 @@ function ExerciseBlock({
                 <Input
                   id={`${id}-reps`}
                   inputMode="numeric"
+                  placeholder={hints[j]?.reps}
                   aria-label={`Set ${j + 1} reps`}
                   aria-invalid={!!err?.reps}
                   className="font-mono"
@@ -326,7 +335,7 @@ function ExerciseBlock({
                 <Input
                   id={`${id}-weight`}
                   inputMode="decimal"
-                  placeholder="—"
+                  placeholder={hints[j]?.weight || '—'}
                   aria-label={`Set ${j + 1} weight (optional)`}
                   aria-invalid={!!err?.weight}
                   className="font-mono"

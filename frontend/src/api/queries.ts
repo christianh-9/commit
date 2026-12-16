@@ -28,6 +28,11 @@ export const useProgress = (id: string) =>
     queryKey: [...keys.loggedExercises, id],
     queryFn: () => call(api.GET('/stats/exercises/{exercise_id}/progress', { params: { path: { exercise_id: id } } })),
   })
+// sets from the newest workout with this exercise, under 'stats' so saving a workout refreshes it
+export const lastSetsQuery = (id: string) => ({
+  queryKey: ['stats', 'last', id],
+  queryFn: () => call(api.GET('/stats/exercises/{exercise_id}/last', { params: { path: { exercise_id: id } } })),
+})
 export const useExercises = () =>
   useQuery({ queryKey: keys.exercises, queryFn: () => call(api.GET('/exercises')), staleTime: Infinity })
 const PAGE_SIZE = 30
