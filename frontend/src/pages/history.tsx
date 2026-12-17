@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, Pencil, Plus, Repeat, Trash2 } from 'lucide-
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { api, call } from '@/api/client'
-import { keys, useWorkouts } from '@/api/queries'
+import { keys, useWeightUnit, useWorkouts } from '@/api/queries'
 import type { components } from '@/api/schema'
 import { PageHeader } from '@/components/layout'
 import {
@@ -59,6 +59,7 @@ export default function History() {
 
 function WorkoutCard({ workout }: { workout: Workout }) {
   const groups = groupSets(workout.sets)
+  const unit = useWeightUnit()
   const summary = [
     `${groups.length} exercise${groups.length === 1 ? '' : 's'}`,
     `${workout.sets.length} set${workout.sets.length === 1 ? '' : 's'}`,
@@ -91,7 +92,7 @@ function WorkoutCard({ workout }: { workout: Workout }) {
             <ol className="flex flex-wrap gap-1.5">
               {sets.map((s) => (
                 <li key={s.id} className="rounded-md bg-muted px-2 py-1 font-mono text-sm">
-                  {formatSet(s)}
+                  {formatSet(s, unit)}
                 </li>
               ))}
             </ol>

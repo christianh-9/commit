@@ -44,8 +44,8 @@ export function groupSets(sets: SetRead[]) {
   return [...groups.values()]
 }
 
-export function formatSet({ reps, weight }: { reps: number; weight?: number | null }): string {
-  return weight == null ? `${reps} reps` : `${reps} × ${weight}`
+export function formatSet({ reps, weight }: { reps: number; weight?: number | null }, unit?: string): string {
+  return weight == null ? `${reps} reps` : `${reps} × ${weight}${unit ? ` ${unit}` : ''}`
 }
 
 // saved sets -> form entries, grouping only consecutive sets to keep the order

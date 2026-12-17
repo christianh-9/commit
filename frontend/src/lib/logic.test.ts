@@ -87,6 +87,11 @@ describe('formatSet', () => {
     expect(formatSet({ reps: 5, weight: 100 })).toBe('5 × 100')
   })
 
+  test('adds the unit when given', () => {
+    expect(formatSet({ reps: 5, weight: 100 }, 'kg')).toBe('5 × 100 kg')
+    expect(formatSet({ reps: 10, weight: null }, 'kg')).toBe('10 reps')
+  })
+
   test('shows reps alone when weight is missing', () => {
     expect(formatSet({ reps: 12, weight: null })).toBe('12 reps')
   })

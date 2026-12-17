@@ -1,11 +1,13 @@
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from zoneinfo import available_timezones
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
 
 VALID_TIMEZONES = available_timezones()
+
+WeightUnit = Literal["lb", "kg"]
 
 
 def check_timezone(value: str) -> str:
@@ -34,6 +36,7 @@ class UserRead(BaseModel):
     timezone: str
     target_days_per_week: int
     created_at: datetime
+    weight_unit: str
 
 
 class Token(BaseModel):
@@ -45,3 +48,4 @@ class UserUpdate(BaseModel):
     display_name: str | None = Field(default=None, min_length=1, max_length=50)
     target_days_per_week: int | None = Field(default=None, ge=1, le=7)
     timezone: Timezone | None = None
+    weight_unit: WeightUnit | None = None
