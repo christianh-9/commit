@@ -7,7 +7,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { api, call } from '@/api/client'
-import { keys, lastSetsQuery, useExercises, useMe, useTemplates, useToday, useWorkout } from '@/api/queries'
+import { keys, lastSetsQuery, useExercises, useMe, useTemplates, useToday, useWeightUnit, useWorkout } from '@/api/queries'
 import type { components } from '@/api/schema'
 import { Field } from '@/components/field'
 import { PageHeader } from '@/components/layout'
@@ -324,6 +324,7 @@ function ExerciseBlock({
   onSetAdded: () => void
 }) {
   const sets = useFieldArray({ control, name: `entries.${index}.sets` })
+  const unit = useWeightUnit()
   const setErrors = errors.entries?.[index]?.sets
   return (
     <div className="rounded-2xl border bg-card">
@@ -337,7 +338,7 @@ function ExerciseBlock({
         <li aria-hidden className="grid grid-cols-[2.5rem_1fr_1fr_2.75rem] gap-2 text-xs font-semibold text-muted-foreground">
           <span>Set</span>
           <span>Reps</span>
-          <span>Weight</span>
+          <span>Weight ({unit})</span>
         </li>
         {sets.fields.map((s, j) => {
           const err = setErrors?.[j]
@@ -359,7 +360,7 @@ function ExerciseBlock({
                   id={`${id}-weight`}
                   inputMode="decimal"
                   placeholder={hints[j]?.weight || '—'}
-                  aria-label={`Set ${j + 1} weight (optional)`}
+                  aria-label={`Set ${j + 1} weight in ${unit} (optional)`}
                   aria-invalid={!!err?.weight}
                   className="font-mono"
                   {...register(`entries.${index}.sets.${j}.weight`)}

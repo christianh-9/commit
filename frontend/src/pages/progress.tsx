@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { Link, useParams } from 'react-router'
-import { useLoggedExercises, useProgress } from '@/api/queries'
+import { useLoggedExercises, useProgress, useWeightUnit } from '@/api/queries'
 import { PageHeader } from '@/components/layout'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -62,6 +62,7 @@ function ExerciseList() {
 function ExerciseProgress({ id }: { id: string }) {
   const exercise = useLoggedExercises().data?.find((e) => e.exercise.id === id)?.exercise
   const { data, isPending } = useProgress(id)
+  const unit = useWeightUnit()
   const points = data ? markRecords(data) : []
   const value = progressValue(points)
   const best = points.reduce<ProgressPoint | undefined>((b, p) => (!b || value(p) > value(b) ? p : b), undefined)
@@ -84,7 +85,7 @@ function ExerciseProgress({ id }: { id: string }) {
             <p className="flex items-baseline justify-between gap-2">
               <span>
                 <span className="text-sm text-muted-foreground">Best </span>
-                <span className="font-mono text-2xl font-bold">{formatSet(best)}</span>
+                <span className="font-mono text-2xl font-bold">{formatSet(best, unit)}</span>
               </span>
               <span className="font-mono text-xs text-muted-foreground uppercase">{longDate(best.day)}</span>
             </p>
@@ -98,7 +99,7 @@ function ExerciseProgress({ id }: { id: string }) {
               <li key={p.day} className="flex items-center gap-3 px-4 py-3">
                 <span className="flex-1 font-mono text-xs text-muted-foreground uppercase">{longDate(p.day)}</span>
                 {p.pr && <Badge>PR</Badge>}
-                <span className="font-mono">{formatSet(p)}</span>
+                <span className="font-mono">{formatSet(p, unit)}</span>
               </li>
             ))}
           </ol>
