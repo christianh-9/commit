@@ -106,6 +106,7 @@ export default function Settings() {
         )}
         <YourExercises />
         <YourTemplates />
+        <Units />
         <Appearance />
         <Button variant="outline" size="lg" className="text-destructive" onClick={logout}>
           <LogOut aria-hidden /> Log out
@@ -181,6 +182,60 @@ const themes: { value: Preference; label: string; icon: typeof Sun }[] = [
   { value: 'light', label: 'Light', icon: Sun },
   { value: 'dark', label: 'Dark', icon: Moon },
 ]
+
+const UNITS = [
+  { value: 'lb', label: 'Pounds (lb)' },
+  { value: 'kg', label: 'Kilograms (kg)' },
+] as const
+
+function Units() {
+  const queryClient = useQueryClient()
+  const { data: me } = useMe()
+  const mutation = useMutation({
+    mutationFn: (weight_unit: 'lb' | 'kg') => call(api.PATCH('/users/me', { body: { weight_unit } })),
+    onSuccess: (user) => {
+      queryClient.setQueryData(keys.me, user)
+      // every logged weight was converted
+      for (const queryKey of [keys.workouts, ['stats']]) queryClient.invalidateQueries({ queryKey })
+      toast.success(`Weights are now in ${user.weight_unit}`)
+    },
+    onError: (err) => toast.error(err.message),
+  })
+  if (!me) return null
+
+  function choose(unit: 'lb' | 'kg') {
+    if (unit === me?.weight_unit) return
+    const example = unit === 'kg' ? '225 lb becomes 102.06 kg' : '100 kg becomes 220.46 lb'
+    if (confirm(`Switch to ${unit}? Every weight you've logged is converted, so ${example}.`)) mutation.mutate(unit)
+  }
+
+  return (
+    <section aria-labelledby="units-heading" className="grid gap-3">
+      <h2 id="units-heading" className="text-sm font-semibold">
+        Weight unit
+      </h2>
+      <div role="radiogroup" aria-labelledby="units-heading" className="grid grid-cols-2 gap-1.5">
+        {UNITS.map(({ value, label }) => (
+          <label key={value}>
+            <input
+              type="radio"
+              name="weight-unit"
+              value={value}
+              checked={me.weight_unit === value}
+              disabled={mutation.isPending}
+              onChange={() => choose(value)}
+              className="peer sr-only"
+            />
+            <span className="flex h-12 cursor-pointer items-center justify-center rounded-lg border border-input bg-card text-sm font-semibold transition-colors peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 peer-disabled:opacity-60">
+              {label}
+            </span>
+          </label>
+        ))}
+      </div>
+      <p className="text-sm text-muted-foreground">Switching converts the weights you've already logged.</p>
+    </section>
+  )
+}
 
 function Appearance() {
   const { preference, setPreference } = useTheme()
