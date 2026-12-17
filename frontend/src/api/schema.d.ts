@@ -519,6 +519,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Weight Unit */
+            weight_unit: string;
         };
         /** UserUpdate */
         UserUpdate: {
@@ -528,6 +530,8 @@ export interface components {
             target_days_per_week?: number | null;
             /** Timezone */
             timezone?: string | null;
+            /** Weight Unit */
+            weight_unit?: ("lb" | "kg") | null;
         };
         /** ValidationError */
         ValidationError: {

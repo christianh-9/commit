@@ -15,6 +15,9 @@ export const keys = {
 
 export const useMe = () => useQuery({ queryKey: keys.me, queryFn: () => call(api.GET('/users/me')) })
 
+// lb or kg, every weight is stored and shown in it
+export const useWeightUnit = () => useMe().data?.weight_unit ?? 'lb'
+
 // today in the account's timezone, which is what the server checks dates against
 export function useToday() {
   const { data } = useMe()
