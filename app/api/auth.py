@@ -2,11 +2,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy import select
+from sqlalchemy import select, Numeric, cast, func, update
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.security import create_access_token, hash_password, verify_password
-from app.models import User
+from app.models import User, Workout, WorkoutSet
 from app.schemas.user import Token, UserCreate, UserRead, UserUpdate
 
 router = APIRouter(tags=["auth"])
@@ -62,6 +62,21 @@ async def read_me(user: CurrentUser) -> User:
 @router.patch("/users/me", response_model=UserRead)
 async def update_me(data: UserUpdate, user: CurrentUser, db: DbSession) -> User:
     changes = data.model_dump(exclude_unset=True, exclude_none=True)
+
+    unit = changes.get("weight_unit")
+    if unit and unit != user.weight_unit:
+        factor = 0.45359237 if unit == "kg" else 1 / 0.45359237
+        await db.execute(
+            update(WorkoutSet)
+            .where(
+                WorkoutSet.workout_id.in_(
+                    select(Workout.id).where(Workout.user_id == user.id)
+                ),
+                WorkoutSet.weight.is_not(None),
+            )
+            .values(weight=func.round(WorkoutSet.weight * cast(factor, Numeric), 2))
+        )
+
     for field, value in changes.items():
         setattr(user, field, value)
     await db.commit()
