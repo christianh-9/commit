@@ -24,3 +24,4 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    weight_unit: Mapped[str] = mapped_column(String(2), server_default="lb")
