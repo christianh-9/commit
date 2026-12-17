@@ -14,10 +14,12 @@ A workout tracker built for your phone. You log what you lift, pick how many day
 - Repeating a workout from history, prefilled with its exercises and sets, or your last workout from home.
 - Timing a workout as you log it. The workout in progress is saved on your device, so you can resume it from home after a reload, and its duration fills in when you save.
 - Adding an exercise shows the sets from the last time you did it as hints.
+- Templates: save a workout's exercises under a name like "Leg day" and start from it on home. Rename or delete them in settings.
 - A rest timer that starts when you add a set.
 - Progress per exercise: your heaviest set each workout day, charted, with personal records marked. Exercise names in history link to it.
 - Your own exercises: add one from the picker when it isn't in the list, and rename it in settings. Only you see the ones you add.
-- Settings for your name, weekly target, timezone and theme (light, dark or system), and an option to delete your account.
+- Weights in pounds or kilograms. Switching units in settings converts the weights you've already logged.
+- Settings for your name, weekly target, timezone, weight unit and theme (light, dark or system), and an option to delete your account.
 
 ## Stack
 
@@ -126,6 +128,8 @@ npm run build                 # type-checks and builds to dist/
 | `GET` | `/stats/exercises` | Exercises you've logged, most recent first |
 | `GET` | `/stats/exercises/{id}/progress` | Heaviest set per workout day for one exercise |
 | `GET` | `/stats/exercises/{id}/last` | Sets from the last workout with this exercise |
+| `GET`, `POST` | `/templates` | List your templates, or save one |
+| `PATCH`, `DELETE` | `/templates/{id}` | Rename or delete one of your templates |
 | `GET` | `/health` | Checks that the database answers |
 
 With the API running, interactive docs are at http://localhost:8000/docs.
