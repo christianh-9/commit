@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { buildHeatmap, clock, fieldErrors, formatSet, groupSets, isoDate, markRecords, nextOffset, secondsLeft, toFormEntries, todayIn, workoutMinutes } from './logic'
+import { buildHeatmap, clock, fieldErrors, formatSet, groupSets, showWeight, isoDate, markRecords, nextOffset, secondsLeft, toFormEntries, todayIn, workoutMinutes } from './logic'
 
 describe('buildHeatmap', () => {
   test('fills every day of the past year ending today, oldest first', () => {
@@ -78,6 +78,19 @@ describe('groupSets', () => {
     ])
     expect(groups.map((g) => g.exercise.name)).toEqual(['Squat', 'Bench'])
     expect(groups[0].sets.map((s) => s.id)).toEqual(['1', '3'])
+  })
+})
+
+describe('showWeight', () => {
+  test('hides drift from switching units', () => {
+    expect(showWeight(404.99)).toBe('405')
+    expect(showWeight(183.7)).toBe('183.7')
+  })
+
+  test('keeps real plate steps', () => {
+    expect(showWeight(102.25)).toBe('102.25')
+    expect(showWeight(62.5)).toBe('62.5')
+    expect(showWeight(2.5)).toBe('2.5')
   })
 })
 
