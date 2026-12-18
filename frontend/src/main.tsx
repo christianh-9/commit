@@ -16,6 +16,7 @@ import Log from '@/pages/log'
 import Privacy from '@/pages/privacy'
 import { AuthCallback, Login, Register } from '@/pages/auth'
 import Settings from '@/pages/settings'
+import TemplateEdit from '@/pages/template-edit'
 import './index.css'
 
 // render's free tier sleeps when idle, so start waking it now
@@ -48,6 +49,7 @@ const router = createBrowserRouter([
       { path: '/progress', element: <Progress /> },
       { path: '/progress/:exerciseId', element: <Progress /> },
       { path: '/settings', element: <Settings /> },
+      { path: '/settings/templates/:id', element: <TemplateEdit /> },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },

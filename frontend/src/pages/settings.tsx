@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { LogOut, Monitor, Moon, Pencil, Sun, Trash2 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { api, call, token } from '@/api/client'
@@ -355,39 +355,37 @@ function YourTemplates() {
 
 function TemplateRow({ template }: { template: Template }) {
   const queryClient = useQueryClient()
-  const refresh = () => queryClient.invalidateQueries({ queryKey: keys.templates })
   const remove = useMutation({
     mutationFn: () => call(api.DELETE('/templates/{template_id}', { params: { path: { template_id: template.id } } })),
     onSuccess: () => {
-      refresh()
+      queryClient.invalidateQueries({ queryKey: keys.templates })
       toast.success('Template deleted')
     },
     onError: (err) => toast.error(err.message),
   })
   return (
-    <NameRow
-      id={`rename-${template.id}`}
-      name={template.name}
-      detail={template.exercises.map((te) => te.exercise.name).join(', ')}
-      rename={(name) => call(api.PATCH('/templates/{template_id}', { params: { path: { template_id: template.id } }, body: { name } }))}
-      onRenamed={() => {
-        refresh()
-        toast.success('Template renamed')
-      }}
-      actions={
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="text-destructive"
-          aria-label={`Delete ${template.name}`}
-          disabled={remove.isPending}
-          onClick={() => confirm(`Delete the template "${template.name}"? Your workouts aren't affected.`) && remove.mutate()}
-        >
-          <Trash2 aria-hidden />
-        </Button>
-      }
-    />
+    <li className="flex items-center gap-1 py-1 pr-1 pl-4">
+      <span className="grid min-w-0 flex-1">
+        <span className="truncate font-semibold">{template.name}</span>
+        <span className="truncate text-sm text-muted-foreground">{template.exercises.map((te) => te.exercise.name).join(', ')}</span>
+      </span>
+      <Button asChild variant="ghost" size="icon">
+        <Link to={`/settings/templates/${template.id}`} aria-label={`Edit ${template.name}`}>
+          <Pencil aria-hidden />
+        </Link>
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="text-destructive"
+        aria-label={`Delete ${template.name}`}
+        disabled={remove.isPending}
+        onClick={() => confirm(`Delete the template "${template.name}"? Your workouts aren't affected.`) && remove.mutate()}
+      >
+        <Trash2 aria-hidden />
+      </Button>
+    </li>
   )
 }
 
