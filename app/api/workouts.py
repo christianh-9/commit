@@ -3,11 +3,18 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import CurrentUser, DbSession
-from app.models import Exercise, User, Workout, WorkoutSet
+from app.models import (
+    Exercise,
+    TemplateExercise,
+    User,
+    Workout,
+    WorkoutSet,
+    WorkoutTemplate,
+)
 from app.schemas.workout import (
     ExerciseCreate,
     ExerciseRead,
@@ -38,7 +45,10 @@ async def get_workout_for_user(
 async def list_exercises(user: CurrentUser, db: DbSession) -> list[Exercise]:
     result = await db.scalars(
         select(Exercise)
-        .where(or_(Exercise.user_id.is_(None), Exercise.user_id == user.id))
+        .where(
+            or_(Exercise.user_id.is_(None), Exercise.user_id == user.id),
+            Exercise.archived_at.is_(None),
+        )
         .order_by(Exercise.muscle_group, Exercise.name)
     )
     return list(result.all())
@@ -160,6 +170,20 @@ async def name_taken(
 async def create_exercise(
     data: ExerciseCreate, user: CurrentUser, db: DbSession
 ) -> Exercise:
+    archived = await db.scalar(
+        select(Exercise).where(
+            Exercise.user_id == user.id,
+            Exercise.archived_at.is_not(None),
+            func.lower(Exercise.name) == data.name.lower(),
+        )
+    )
+    if archived is not None:
+        archived.archived_at = None
+        archived.name = data.name
+        archived.muscle_group = data.muscle_group
+        await db.commit()
+        return archived
+
     if await name_taken(db, user, data.name):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -188,6 +212,38 @@ async def rename_exercise(
     exercise.name = data.name
     await db.commit()
     return exercise
+
+
+@router.delete("/exercises/{exercise_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_exercise(
+    exercise_id: uuid.UUID, user: CurrentUser, db: DbSession
+) -> None:
+    exercise = await db.scalar(
+        select(Exercise).where(
+            Exercise.id == exercise_id,
+            Exercise.user_id == user.id,
+            Exercise.archived_at.is_(None),
+        )
+    )
+
+    if exercise is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Exercisen not found")
+    await db.execute(
+        delete(TemplateExercise).where(TemplateExercise.exercise_id == exercise.id)
+    )
+    await db.execute(
+        delete(WorkoutTemplate).where(
+            WorkoutTemplate.user_id == user.id, ~WorkoutTemplate.exercises.any()
+        )
+    )
+    used = await db.scalar(
+        select(WorkoutSet.id).where(WorkoutSet.exercise_id == exercise.id).limit(1)
+    )
+    if used is None:
+        await db.delete(exercise)
+    else:
+        exercise.archived_at = func.now()
+    await db.commit()
 
 
 async def check_exercises(
