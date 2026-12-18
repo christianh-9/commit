@@ -59,7 +59,7 @@ class WorkoutSet(Base):
     exercise_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("exercises.id"))
     set_number: Mapped[int] = mapped_column(SmallInteger)
     reps: Mapped[int] = mapped_column(SmallInteger)
-    weight: Mapped[float | None] = mapped_column(Numeric(6, 2, asdecimal=False))
+    weight: Mapped[float | None] = mapped_column(Numeric(8, 4, asdecimal=False))
 
     workout: Mapped[Workout] = relationship(back_populates="sets")
     exercise: Mapped[Exercise] = relationship(lazy="selectin")
