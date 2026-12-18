@@ -403,7 +403,7 @@ function ExerciseBlock({
   )
 }
 
-function ExercisePicker({
+export function ExercisePicker({
   open,
   onOpenChange,
   onPick,
@@ -467,7 +467,7 @@ function ExercisePicker({
 
 const MUSCLE_GROUPS = ['arms', 'back', 'chest', 'core', 'legs', 'shoulders'] as const
 
-function NewExercise({ name, onClose, onCreated }: { name: string; onClose: () => void; onCreated: (e: Exercise) => void }) {
+export function NewExercise({ name, onClose, onCreated }: { name: string; onClose: () => void; onCreated: (e: Exercise) => void }) {
   const queryClient = useQueryClient()
   const [value, setValue] = useState(name)
   const [group, setGroup] = useState<(typeof MUSCLE_GROUPS)[number] | ''>('')
