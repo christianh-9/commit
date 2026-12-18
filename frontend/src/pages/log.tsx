@@ -20,7 +20,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { showApiError } from '@/lib/forms'
 import { clearDraft, loadDraft, saveDraft } from '@/lib/draft'
-import { clock, toFormEntries, workoutMinutes, type Exercise } from '@/lib/logic'
+import { clock, showWeight, toFormEntries, workoutMinutes, type Exercise } from '@/lib/logic'
 
 const optionalNumber = (schema: z.ZodNumber) =>
   z
@@ -65,7 +65,7 @@ type LastSet = components['schemas']['LastSet']
 
 // one empty set per set last time with its numbers as hints, or one empty set
 function hintedEntry(ex: { id: string; name: string }, last: LastSet[] = []): Entry {
-  const hints = last.map((s) => ({ reps: String(s.reps), weight: s.weight == null ? '' : String(s.weight) }))
+  const hints = last.map((s) => ({ reps: String(s.reps), weight: s.weight == null ? '' : showWeight(s.weight) }))
   return { exercise_id: ex.id, name: ex.name, hints, sets: hints.length ? hints.map(() => emptySet) : [emptySet] }
 }
 

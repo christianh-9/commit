@@ -1,5 +1,6 @@
 from datetime import date
 
+import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -61,7 +62,7 @@ async def test_switching_to_kg_converts_weights(db: AsyncSession) -> None:
     me, _ = await setup(db)
     updated = await update_me(UserUpdate(weight_unit="kg"), me, db)
     assert updated.weight_unit == "kg"
-    assert await weights(db, me) == [102.06, None]
+    assert await weights(db, me) == [102.0583, None]
 
 
 async def test_switching_back_restores_weights(db: AsyncSession) -> None:
@@ -81,3 +82,18 @@ async def test_other_users_weights_untouched(db: AsyncSession) -> None:
     me, other = await setup(db)
     await update_me(UserUpdate(weight_unit="kg"), me, db)
     assert await weights(db, other) == [225.0, None]
+
+
+async def test_405_survives_many_switches(db: AsyncSession) -> None:
+    me, _ = await setup(db)
+    sets = await db.scalars(select(WorkoutSet).where(WorkoutSet.weight.is_not(None)))
+    for s in sets:
+        s.weight = 405
+    await db.commit()
+
+    for _ in range(10):
+        await update_me(UserUpdate(weight_unit="kg"), me, db)
+        await update_me(UserUpdate(weight_unit="lb"), me, db)
+
+    [weight, _] = await weights(db, me)
+    assert weight == pytest.approx(405, abs=0.005)

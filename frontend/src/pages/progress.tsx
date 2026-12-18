@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/layout'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatSet, markRecords, progressValue, type ProgressPoint } from '@/lib/logic'
+import { formatSet, markRecords, progressValue, showWeight, type ProgressPoint } from '@/lib/logic'
 
 const shortDate = (d: string) => new Date(`${d}T00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 const longDate = (d: string) =>
@@ -145,7 +145,7 @@ function Chart({
     <svg
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label={`Heaviest ${unit} per day, from ${values[0]} to ${values.at(-1)}, best ${v1}`}
+      aria-label={`Heaviest ${unit} per day, from ${showWeight(values[0])} to ${showWeight(values.at(-1)!)}, best ${showWeight(v1)}`}
       className="w-full text-primary"
     >
       <polyline

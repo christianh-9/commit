@@ -44,8 +44,11 @@ export function groupSets(sets: SetRead[]) {
   return [...groups.values()]
 }
 
+// nearest 0.05: hides the ±0.01 left by unit conversion, keeps plate steps like 102.25
+export const showWeight = (w: number) => String(Math.round(w * 20) / 20)
+
 export function formatSet({ reps, weight }: { reps: number; weight?: number | null }, unit?: string): string {
-  return weight == null ? `${reps} reps` : `${reps} × ${weight}${unit ? ` ${unit}` : ''}`
+  return weight == null ? `${reps} reps` : `${reps} × ${showWeight(weight)}${unit ? ` ${unit}` : ''}`
 }
 
 // saved sets -> form entries, grouping only consecutive sets to keep the order
@@ -53,7 +56,7 @@ export function toFormEntries(sets: SetRead[]) {
   const entries: { exercise_id: string; name: string; sets: { reps: string; weight: string }[] }[] = []
   for (const s of sets) {
     const last = entries.at(-1)
-    const set = { reps: String(s.reps), weight: s.weight == null ? '' : String(s.weight) }
+    const set = { reps: String(s.reps), weight: s.weight == null ? '' : showWeight(s.weight) }
     if (last?.exercise_id === s.exercise.id) last.sets.push(set)
     else entries.push({ exercise_id: s.exercise.id, name: s.exercise.name, sets: [set] })
   }

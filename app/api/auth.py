@@ -74,7 +74,7 @@ async def update_me(data: UserUpdate, user: CurrentUser, db: DbSession) -> User:
                 ),
                 WorkoutSet.weight.is_not(None),
             )
-            .values(weight=func.round(WorkoutSet.weight * cast(factor, Numeric), 2))
+            .values(weight=func.round(WorkoutSet.weight * cast(factor, Numeric), 4))
         )
 
     for field, value in changes.items():
