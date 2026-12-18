@@ -14,10 +14,10 @@ A workout tracker built for your phone. You log what you lift, pick how many day
 - Repeating a workout from history, prefilled with its exercises and sets, or your last workout from home.
 - Timing a workout as you log it. The workout in progress is saved on your device, so you can resume it from home after a reload, and its duration fills in when you save.
 - Adding an exercise shows the sets from the last time you did it as hints.
-- Templates: save a workout's exercises under a name like "Leg day" and start from it on home. Rename or delete them in settings.
+- Templates: save a workout's exercises under a name like "Leg day" and start from it on home. In settings you can rename one, change its exercises and their order, or delete it.
 - A rest timer that starts when you add a set.
 - Progress per exercise: your heaviest set each workout day, charted, with personal records marked. Exercise names in history link to it.
-- Your own exercises: add one from the picker when it isn't in the list, and rename it in settings. Only you see the ones you add.
+- Your own exercises: add one from the picker when it isn't in the list, and rename or delete it in settings. Only you see the ones you add. Deleting one you've logged hides it but keeps it in your history, and adding it again brings it back.
 - Weights in pounds or kilograms. Switching units in settings converts the weights you've already logged.
 - Settings for your name, weekly target, timezone, weight unit and theme (light, dark or system), and an option to delete your account.
 
@@ -120,7 +120,7 @@ npm run build                 # type-checks and builds to dist/
 | `GET` | `/auth/google/callback` | Where Google sends the user back |
 | `GET`, `PATCH`, `DELETE` | `/users/me` | Read, update or delete the current user |
 | `GET`, `POST` | `/exercises` | List the built-in exercises plus your own, or add one |
-| `PATCH` | `/exercises/{id}` | Rename one of your own exercises |
+| `PATCH`, `DELETE` | `/exercises/{id}` | Rename or delete one of your own exercises |
 | `GET`, `POST` | `/workouts` | List workouts (newest first) or log one |
 | `GET`, `PUT`, `DELETE` | `/workouts/{id}` | Read, edit or delete one workout |
 | `GET` | `/stats/streak` | Current and best streak, days trained this week |
@@ -129,7 +129,7 @@ npm run build                 # type-checks and builds to dist/
 | `GET` | `/stats/exercises/{id}/progress` | Heaviest set per workout day for one exercise |
 | `GET` | `/stats/exercises/{id}/last` | Sets from the last workout with this exercise |
 | `GET`, `POST` | `/templates` | List your templates, or save one |
-| `PATCH`, `DELETE` | `/templates/{id}` | Rename or delete one of your templates |
+| `PUT`, `PATCH`, `DELETE` | `/templates/{id}` | Replace, rename or delete one of your templates |
 | `GET` | `/health` | Checks that the database answers |
 
 With the API running, interactive docs are at http://localhost:8000/docs.
