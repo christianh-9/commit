@@ -277,7 +277,7 @@ function YourExercises() {
       </h2>
       {mine.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          When an exercise isn't in the list, add it while logging a workout. It shows up here so you can rename it.
+          When an exercise isn't in the list, add it while logging a workout. It shows up here so you can rename or delete it.
         </p>
       ) : (
         <ul className="grid divide-y rounded-2xl border bg-card">
@@ -292,6 +292,15 @@ function YourExercises() {
 
 function ExerciseRow({ exercise }: { exercise: Exercise }) {
   const queryClient = useQueryClient()
+  const remove = useMutation({
+    mutationFn: () => call(api.DELETE('/exercises/{exercise_id}', { params: { path: { exercise_id: exercise.id } } })),
+    onSuccess: () => {
+      // it also leaves your templates
+      for (const queryKey of [keys.exercises, keys.templates]) queryClient.invalidateQueries({ queryKey })
+      toast.success('Exercise deleted')
+    },
+    onError: (err) => toast.error(err.message),
+  })
   return (
     <NameRow
       id={`rename-${exercise.id}`}
@@ -303,6 +312,21 @@ function ExerciseRow({ exercise }: { exercise: Exercise }) {
         for (const queryKey of [keys.exercises, keys.workouts, keys.templates, ['stats']]) queryClient.invalidateQueries({ queryKey })
         toast.success('Exercise renamed')
       }}
+      actions={
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="text-destructive"
+          aria-label={`Delete ${exercise.name}`}
+          disabled={remove.isPending}
+          onClick={() =>
+            confirm(`Delete "${exercise.name}"? Workouts you've logged with it keep it, and you can add it again later.`) && remove.mutate()
+          }
+        >
+          <Trash2 aria-hidden />
+        </Button>
+      }
     />
   )
 }
