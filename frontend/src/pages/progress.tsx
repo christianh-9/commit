@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useLoggedExercises, useProgress, useWeightUnit } from '@/api/queries'
 import { PageHeader } from '@/components/layout'
 import { Badge } from '@/components/ui/badge'
@@ -63,6 +63,8 @@ function ExerciseProgress({ id }: { id: string }) {
   const exercise = useLoggedExercises().data?.find((e) => e.exercise.id === id)?.exercise
   const { data, isPending } = useProgress(id)
   const unit = useWeightUnit()
+  const navigate = useNavigate()
+  const back = (useLocation().state as { back?: string } | null)?.back
   const points = data ? markRecords(data) : []
   const value = progressValue(points)
   const best = points.reduce<ProgressPoint | undefined>((b, p) => (!b || value(p) > value(b) ? p : b), undefined)
@@ -70,11 +72,18 @@ function ExerciseProgress({ id }: { id: string }) {
   return (
     <main>
       <div className="px-2 pt-[calc(0.5rem+env(safe-area-inset-top))]">
-        <Button asChild variant="ghost">
-          <Link to="/progress">
-            <ChevronLeft aria-hidden /> Progress
-          </Link>
-        </Button>
+        {back ? (
+          // came from another page (history), so go back to it as it was
+          <Button variant="ghost" onClick={() => navigate(-1)}>
+            <ChevronLeft aria-hidden /> {back}
+          </Button>
+        ) : (
+          <Button asChild variant="ghost">
+            <Link to="/progress">
+              <ChevronLeft aria-hidden /> Progress
+            </Link>
+          </Button>
+        )}
       </div>
       <PageHeader title={exercise?.name ?? 'Exercise'} />
       <div className="grid gap-4 px-4">
