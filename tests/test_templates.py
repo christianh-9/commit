@@ -8,6 +8,7 @@ from app.api.templates import (
     delete_template,
     list_templates,
     rename_template,
+    update_template,
 )
 from app.models import Exercise, TemplateExercise, User
 from app.schemas.template import TemplateCreate, TemplateRename
@@ -108,3 +109,55 @@ async def test_delete_removes_exercises(db: AsyncSession) -> None:
     )
     assert left.all() == []
     assert await list_templates(me, db) == []
+
+
+async def test_update_replaces_and_reorders(db: AsyncSession) -> None:
+    me, _, bench, squat = await setup(db)
+    template = await create_template(new("Leg day", squat, bench), me, db)
+    updated = await update_template(template.id, new("Leg day", bench, squat), me, db)
+    assert [te.exercise.name for te in updated.exercises] == [
+        "Bench Press",
+        "Back Squat",
+    ]
+    updated = await update_template(template.id, new("Leg day", bench), me, db)
+    assert [te.exercise.name for te in updated.exercises] == ["Bench Press"]
+
+
+async def test_update_renames(db: AsyncSession) -> None:
+    me, _, _, squat = await setup(db)
+    template = await create_template(new("Leg day", squat), me, db)
+    updated = await update_template(template.id, new("  Lower body ", squat), me, db)
+    assert updated.name == "Lower body"
+
+
+async def test_update_keeps_own_name(db: AsyncSession) -> None:
+    me, _, bench, squat = await setup(db)
+    template = await create_template(new("Leg day", squat), me, db)
+    updated = await update_template(template.id, new("LEG DAY", squat, bench), me, db)
+    assert updated.name == "LEG DAY"
+
+
+async def test_update_name_taken(db: AsyncSession) -> None:
+    me, _, bench, squat = await setup(db)
+    legs = await create_template(new("Leg day", squat), me, db)
+    await create_template(new("Push day", bench), me, db)
+    taken = update_template(legs.id, new("push day", squat), me, db)
+    assert await status_of(taken) == 409
+
+
+async def test_update_others_template_is_404(db: AsyncSession) -> None:
+    me, other, _, squat = await setup(db)
+    theirs = await create_template(new("Leg day", squat), other, db)
+    assert (
+        await status_of(update_template(theirs.id, new("Mine", squat), me, db)) == 404
+    )
+
+
+async def test_update_cannot_use_others_exercise(db: AsyncSession) -> None:
+    me, other, _, squat = await setup(db)
+    theirs = Exercise(name="Cable Fly", muscle_group="chest", user_id=other.id)
+    db.add(theirs)
+    await db.commit()
+    template = await create_template(new("Leg day", squat), me, db)
+    bad = update_template(template.id, new("Leg day", squat, theirs), me, db)
+    assert await status_of(bad) == 422

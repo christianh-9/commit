@@ -92,6 +92,30 @@ async def rename_template(
     return template
 
 
+@router.put("/{template_id}", response_model=TemplateRead)
+async def update_template(
+    template_id: uuid.UUID, data: TemplateCreate, user: CurrentUser, db: DbSession
+) -> WorkoutTemplate:
+    template = await get_template_for_user(db, template_id, user.id)
+    if await template_name_taken(db, user, data.name, exclude_id=template.id):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="You already have a template with that name",
+        )
+    await check_exercises(set(data.exercise_ids), user, db)
+
+    template.name = data.name
+
+    template.exercises.clear()
+    await db.flush()
+    template.exercises.extend(
+        TemplateExercise(exercise_id=ex_id, position=i)
+        for i, ex_id in enumerate(data.exercise_ids, start=1)
+    )
+    db.commit()
+    return await get_template_for_user(db, template_id, user.id)
+
+
 @router.delete("/{template_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_template(
     template_id: uuid.UUID, user: CurrentUser, db: DbSession
