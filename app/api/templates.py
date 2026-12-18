@@ -112,8 +112,8 @@ async def update_template(
         TemplateExercise(exercise_id=ex_id, position=i)
         for i, ex_id in enumerate(data.exercise_ids, start=1)
     )
-    db.commit()
-    return await get_template_for_user(db, template_id, user.id)
+    await db.commit()
+    return await get_template_for_user(db, template.id, user.id)
 
 
 @router.delete("/{template_id}", status_code=status.HTTP_204_NO_CONTENT)
