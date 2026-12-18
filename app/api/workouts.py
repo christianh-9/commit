@@ -227,7 +227,7 @@ async def delete_exercise(
     )
 
     if exercise is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Exercisen not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Exercise not found")
     await db.execute(
         delete(TemplateExercise).where(TemplateExercise.exercise_id == exercise.id)
     )
